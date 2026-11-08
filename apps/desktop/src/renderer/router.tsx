@@ -23,6 +23,7 @@ import {
   loadBotSessionView,
   loadRemoteBotSessionView,
 } from '@/features/bots/botRoutePreload';
+import { CompanionsRouteGate } from '@/features/bots/CompanionsRouteGate';
 
 function EmptyRouteFallback() {
   return null;
@@ -101,75 +102,77 @@ export const router = createHashRouter([
                       },
                       {
                         path: 'bots',
-                        lazy: () => loadBotsFeatureLayout().then(({ BotsFeatureLayout }) => ({ Component: BotsFeatureLayout })),
-                        HydrateFallback: EmptyRouteFallback,
-                        children: [
-                          {
-                            index: true,
-                            lazy: () => loadBotsHomeView().then(({ BotsHomeView }) => ({ Component: BotsHomeView })),
-                          },
-                          {
-                            path: 'list',
-                            lazy: () => import('@/features/bots/BotsListView').then(({ BotsListView }) => ({ Component: BotsListView })),
-                          },
-                          {
-                            path: 'roster',
-                            lazy: () => import('@/features/bots/BotRosterView').then(({ BotRosterView }) => ({ Component: BotRosterView })),
-                          },
-                          {
-                            path: 'market/:packageId?',
-                            lazy: () => import('@/features/bots/BotMarketDialog').then(({ BotMarketRoute }) => ({ Component: BotMarketRoute })),
-                          },
-                          {
-                            path: 'groups/:groupId',
-                            lazy: () => loadBotGroupChatView().then(({ BotGroupChatView }) => ({ Component: BotGroupChatView })),
-                          },
-                          {
-                            path: 'remote/:deviceId/:botId',
-                            lazy: () =>
-                              loadRemoteBotSessionView().then(({ RemoteBotSessionView }) => ({
-                                Component: RemoteBotSessionView,
-                              })),
-                          },
-                          {
-                            path: 'remote/:deviceId/:botId/session/:sessionId',
-                            lazy: () =>
-                              loadRemoteBotSessionView().then(({ RemoteBotSessionView }) => ({
-                                Component: RemoteBotSessionView,
-                              })),
-                          },
-                          {
-                            path: 'remote/:deviceId/:botId/history/:sessionId',
-                            lazy: () =>
-                              import('@/features/bots/BotHistorySessionView').then(({ BotHistorySessionView }) => ({
-                                Component: BotHistorySessionView,
-                              })),
-                          },
-                          {
-                            path: ':botId/direct/:threadId',
-                            lazy: () =>
-                              import('@/features/bots/BotDirectMessageView').then(({ BotDirectMessageView }) => ({
-                                Component: BotDirectMessageView,
-                              })),
-                          },
-                          {
-                            path: ':botId',
-                            lazy: () => loadBotsHomeView().then(({ BotsHomeView }) => ({ Component: BotsHomeView })),
-                          },
-                          {
-                            path: ':botId/session/:sessionId',
-                            lazy: () => loadBotSessionView().then(({ BotSessionView }) => ({ Component: BotSessionView })),
-                          },
-                          {
-                            path: ':botId/history/:sessionId',
-                            lazy: () =>
-                              import('@/features/bots/BotHistorySessionView').then(({ BotHistorySessionView }) => ({
-                                Component: BotHistorySessionView,
-                              })),
-                          },
-                        ],
+                        element: <CompanionsRouteGate />,
+                        children: [{
+                          lazy: () => loadBotsFeatureLayout().then(({ BotsFeatureLayout }) => ({ Component: BotsFeatureLayout })),
+                          HydrateFallback: EmptyRouteFallback,
+                          children: [
+                            {
+                              index: true,
+                              lazy: () => loadBotsHomeView().then(({ BotsHomeView }) => ({ Component: BotsHomeView })),
+                            },
+                            {
+                              path: 'list',
+                              lazy: () => import('@/features/bots/BotsListView').then(({ BotsListView }) => ({ Component: BotsListView })),
+                            },
+                            {
+                              path: 'roster',
+                              lazy: () => import('@/features/bots/BotRosterView').then(({ BotRosterView }) => ({ Component: BotRosterView })),
+                            },
+                            {
+                              path: 'market/:packageId?',
+                              lazy: () => import('@/features/bots/BotMarketDialog').then(({ BotMarketRoute }) => ({ Component: BotMarketRoute })),
+                            },
+                            {
+                              path: 'groups/:groupId',
+                              lazy: () => loadBotGroupChatView().then(({ BotGroupChatView }) => ({ Component: BotGroupChatView })),
+                            },
+                            {
+                              path: 'remote/:deviceId/:botId',
+                              lazy: () =>
+                                loadRemoteBotSessionView().then(({ RemoteBotSessionView }) => ({
+                                  Component: RemoteBotSessionView,
+                                })),
+                            },
+                            {
+                              path: 'remote/:deviceId/:botId/session/:sessionId',
+                              lazy: () =>
+                                loadRemoteBotSessionView().then(({ RemoteBotSessionView }) => ({
+                                  Component: RemoteBotSessionView,
+                                })),
+                            },
+                            {
+                              path: 'remote/:deviceId/:botId/history/:sessionId',
+                              lazy: () =>
+                                import('@/features/bots/BotHistorySessionView').then(({ BotHistorySessionView }) => ({
+                                  Component: BotHistorySessionView,
+                                })),
+                            },
+                            {
+                              path: ':botId/direct/:threadId',
+                              lazy: () =>
+                                import('@/features/bots/BotDirectMessageView').then(({ BotDirectMessageView }) => ({
+                                  Component: BotDirectMessageView,
+                                })),
+                            },
+                            {
+                              path: ':botId',
+                              lazy: () => loadBotsHomeView().then(({ BotsHomeView }) => ({ Component: BotsHomeView })),
+                            },
+                            {
+                              path: ':botId/session/:sessionId',
+                              lazy: () => loadBotSessionView().then(({ BotSessionView }) => ({ Component: BotSessionView })),
+                            },
+                            {
+                              path: ':botId/history/:sessionId',
+                              lazy: () =>
+                                import('@/features/bots/BotHistorySessionView').then(({ BotHistorySessionView }) => ({
+                                  Component: BotHistorySessionView,
+                                })),
+                            },
+                          ],
+                        }],
                       },
-                    ],
                   },
                   {
                     path: 'issues',

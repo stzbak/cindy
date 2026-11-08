@@ -1,7 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 import { createConversationListState } from '@cindy/maker-shared/chatConversationList';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { useFocusEffect, useIsFocused } from 'expo-router';
 import type { RemoteActionInvokeResponse } from '@cindy/device-link';
 import type { BotGroupAttachment, BotGroupRemoteActionId } from '@cindy/maker-shared/botGroupChat';
@@ -42,6 +42,7 @@ import type {
 } from '@/session/mobileLocalAttachmentUpload';
 import type { RemoteSerializedAttachment } from '@/session/types';
 import { useTranslation } from 'react-i18next';
+import { isCompanionsEnabled } from '@/config/personalProfile';
 
 type RosterEntry = { owner: string; head: string | undefined; room: ChatRoom; value: ChatSnapshot; activity?: TeammateActivity; mainChat?: ChatMessage[]; at: number };
 
@@ -225,6 +226,7 @@ function ordinaryRead(path: string, room: string, body: unknown): body is { thre
 
 export function useChatClient() {
   const auth = useAuth();
+  const companionsEnabled = isCompanionsEnabled(Platform.OS);
   const owner = `${auth.user?.id ?? ''}:${auth.accountGeneration}:${getActiveMobileSessionRealm()}`;
   const active = useRef(owner); active.current = owner;
   const mounted = useRef(true);
@@ -295,8 +297,8 @@ export function useChatClient() {
       optimisticReads: session.optimisticReads,
       applyOptimisticReads: session.applyOptimisticReads,
       flushOptimisticReads: session.flushOptimisticReads,
-      token: async () => { check(); await client.me(); const token = await deps.current.getAccessToken(); check(); return token; }, enabled: !!auth.user };
-  }, [owner, !!auth.user]);
+      token: async () => { check(); await client.me(); const token = await deps.current.getAccessToken(); check(); return token; }, enabled: companionsEnabled && !!auth.user };
+  }, [companionsEnabled, owner, !!auth.user]);
 }
 
 export function useChatServerRoster(enabled: boolean) {
@@ -505,8 +507,8 @@ export function useChatServerRoster(enabled: boolean) {
     void cacheChatRoster(api.userId, api.realm, state.rooms, known.current.ids);
   }, [api, optimisticPersistGen, state.owner, state.rooms]);
   const own = state.owner === api.owner;
-  return { items: own ? state.rooms : [], serverIds: known.current.ids, loading: api.enabled && (!own || state.loading),
-    refreshing: own && state.refreshing, error: own ? state.error : null, refresh };
+  return { items: api.enabled && own ? state.rooms : [], serverIds: api.enabled ? known.current.ids : new Set<string>(), loading: api.enabled && (!own || state.loading),
+    refreshing: api.enabled && own && state.refreshing, error: api.enabled && own ? state.error : null, refresh };
 }
 
 const FULL_READ_REUSE_MS = 30_000;

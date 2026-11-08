@@ -139,8 +139,10 @@ export class RemoteDesktopViewerWindows {
     private readonly isRelayHost: (sender: WebContents) => boolean = isOpenSender,
     private readonly inactiveBoundIdleMs = DEFAULT_INACTIVE_BOUND_VIEWER_IDLE_MS,
     private readonly enableSpareReplenish = true,
+    private readonly prewarmEnabled = true,
   ) {}
   prewarm(): void {
+    if (!this.prewarmEnabled) return;
     if (isAppSessionBoundaryPending()) return;
     if (!getAppCapabilities().canUseDeviceLink && getPersistedAppSessionMode() !== 'cloud') return;
     if (![...this.entries].some((e) => e.connection.target === null))

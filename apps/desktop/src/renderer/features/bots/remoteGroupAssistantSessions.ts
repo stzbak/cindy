@@ -143,7 +143,7 @@ export function useRemoteGroupAssistantSessionKeys(): ReadonlyMap<string, Readon
   return currentOwner !== null && owner === currentOwner ? snapshot : EMPTY_MAP;
 }
 
-export function useRemoteGroupAssistantSessionSync(): void {
+export function useRemoteGroupAssistantSessionSync(enabled = true): void {
   const { dataOwnerId, isAuthenticated } = useAuth();
   const devices = useDeviceLinkDeviceList();
   const dataOwner = getDataOwnerGeneration();
@@ -153,6 +153,14 @@ export function useRemoteGroupAssistantSessionSync(): void {
     revokedDevicesStore.getSnapshot,
   );
   useEffect(() => {
+    if (!enabled) {
+      if (owner !== null) {
+        owner = null;
+        byDevice.clear();
+        rebuildSnapshot();
+      }
+      return;
+    }
     const nextOwner = isAuthenticated ? (dataOwnerId ?? null) : null;
     if (owner !== nextOwner) {
       owner = nextOwner;
@@ -270,7 +278,7 @@ export function useRemoteGroupAssistantSessionSync(): void {
       offStatus();
       timers.forEach(clearTimeout);
     };
-  }, [dataOwnerId, isAuthenticated, devices, revoked, dataOwner]);
+  }, [dataOwnerId, enabled, isAuthenticated, devices, revoked, dataOwner]);
 }
 
 export function __resetRemoteGroupAssistantSessionsForTests(): void {
