@@ -3,7 +3,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => ({
-  auth: { user: { id: 'owner' }, accountGeneration: 1 }, revoked: new Set<string>(),
+  auth: { user: { id: 'owner' }, accountGeneration: 1 }, revoked: new Set<string>(), platform: { os: 'ios' },
   snapshot: vi.fn(),
   app: { state: 'active' as 'active' | 'background', listeners: new Set<(state: 'active' | 'background') => void>() },
   translation: { t: (key: string) => key, i18n: { language: 'en' } },
@@ -19,7 +19,7 @@ const h = vi.hoisted(() => ({
     refresh: vi.fn(),
   },
 }));
-vi.mock('react-native', () => ({ AppState: { get currentState() { return h.app.state; }, addEventListener: () => ({ remove() {} }) } }));
+vi.mock('react-native', () => ({ Platform: { get OS() { return h.platform.os; } }, AppState: { get currentState() { return h.app.state; }, addEventListener: () => ({ remove() {} }) } }));
 vi.mock('@/platform/appForegroundState', () => ({
   getEffectiveAppState: () => h.app.state,
   subscribeAppForegroundState: (listener: (state: 'active' | 'background') => void) => {
@@ -46,7 +46,7 @@ function Probe({ enabled = true }: { enabled?: boolean }) { result = useTeammate
 async function render(enabled = true) { root ??= createRoot(document.createElement('div')); await act(async () => root!.render(createElement(Probe, { enabled }))); }
 beforeEach(() => {
   h.app.state = 'active';
-  vi.clearAllMocks(); h.list.items = []; h.revoked.clear(); h.link.openLink.mockResolvedValue(undefined); h.link.status = 'online'; h.link.connectionEpoch = 1; h.link.presenceVersion = 1; h.link.availabilityVersion = 1; h.auth.accountGeneration = 1;
+  vi.clearAllMocks(); h.list.items = []; h.revoked.clear(); h.platform.os = 'ios'; h.link.openLink.mockResolvedValue(undefined); h.link.status = 'online'; h.link.connectionEpoch = 1; h.link.presenceVersion = 1; h.link.availabilityVersion = 1; h.auth.accountGeneration = 1;
   h.list.isOnline.mockReturnValue(true);
   h.list.isHostPending.mockReturnValue(false);
   h.list.connectionState.mockReturnValue(null);
@@ -55,6 +55,20 @@ beforeEach(() => {
   h.link.invoke.mockImplementation(async (deviceId) => ({ protocolVersion: 1, collections: [{ id: 'teammates', title: "Buddies", resourceKind: 'bot', placement: 'home-scope', ...(deviceId === 'new' ? { actions: [{ id: 'open-create', label: 'Create' }] } : {}) }] }));
 });
 afterEach(() => { act(() => root?.unmount()); root = undefined; vi.useRealTimers(); });
+
+it('stays inert on the Android personal profile', async () => {
+  h.platform.os = 'android';
+  await render();
+  expect(h.link.readDeviceList).not.toHaveBeenCalled();
+  expect(h.link.invoke).not.toHaveBeenCalled();
+  expect(result.items).toEqual([]);
+  expect(result.targets).toEqual([]);
+  expect(result.loading).toBe(false);
+  await result.refresh();
+  expect(h.link.readDeviceList).not.toHaveBeenCalled();
+  expect(h.link.invoke).not.toHaveBeenCalled();
+});
+
 it('offers only real online hosts advertising create, including a host with an empty roster', async () => {
   await render();
   expect(result.targets.map(host => host.deviceId)).toEqual(['old', 'new']);

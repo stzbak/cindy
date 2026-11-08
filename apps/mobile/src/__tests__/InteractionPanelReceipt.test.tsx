@@ -41,6 +41,7 @@ vi.mock('@/session/SheetModal', () => ({
   SheetModal: ({ visible, children, keyboardAvoidingBehavior }: { visible: boolean; children: ReactNode; keyboardAvoidingBehavior?: string }) =>
     visible ? <div data-keyboard-behavior={keyboardAvoidingBehavior}>{children}</div> : null,
 }));
+const platform = vi.hoisted(() => ({ os: 'ios' }));
 vi.mock('@/session/askCardVoiceStart', () => ({ startAskCardDictation: voiceStarter.start }));
 
 const appChanges = vi.hoisted(() => new Set<(state: string) => void>());
@@ -84,7 +85,7 @@ vi.mock('react-native', async () => {
     if (onTextLayout) textLayouts.set(String(children), onTextLayout);
     return createElement('span', { onClick: onPress, onContextMenu: onLongPress, 'data-testid': testID }, children);
   };
-  return { Platform: { OS: 'ios' }, View: view('div'), Text, Pressable: view('button'), Linking: { openURL: evidence.openURL },
+  return { View: view('div'), Text, Platform: { get OS() { return platform.os; } }, Pressable: view('button'), Linking: { openURL: evidence.openURL },
     AppState: {
       currentState: 'active',
       addEventListener(_event: string, listener: (state: string) => void) {
@@ -147,6 +148,7 @@ beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   vi.resetAllMocks();
   theme.mode = 'light';
+  platform.os = 'ios';
   _clearRemotePathVerdictCache();
   evidence.openURL.mockResolvedValue(undefined);
   routeParams.deviceId = 'd1'; routeParams.sessionId = 's1';
@@ -157,6 +159,20 @@ beforeEach(() => {
   root = createRoot(host);
 });
 afterEach(() => act(() => root.unmount()));
+
+it('hides the Android question-card microphone while keeping text answers available', async () => {
+  platform.os = 'android';
+  await act(async () => remoteSessionStore.setPendingInteractions('s1', [{ request: {
+    kind: 'ask_user_question', requestId: requestId + ':android',
+    questions: [{ question: 'Answer?' }],
+  } }]));
+  await act(async () => root.render(<AskCardAuthContext.Provider value={{
+    getAccessToken: async () => null, refreshAccessToken: async () => null, apiFetch: async () => null,
+  }}><Harness /></AskCardAuthContext.Provider>));
+
+  expect(host.querySelector('[data-testid="interaction.ask.voice"]')).toBeNull();
+  expect(host.querySelector('[data-testid="interaction.ask.textInput"]')).not.toBeNull();
+});
 
 async function click(id: string) {
   const button = host.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`);

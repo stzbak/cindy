@@ -127,7 +127,10 @@ function chunk(index: number, amplitude = 512): PcmChunk {
   };
 }
 
-function mount(options: { shouldApplyToEditor?: () => boolean } = {}) {
+// useVoiceInput.start() 同步 claim 录音后立刻返回是否占用;启动流程(采集、授权
+// 确认、连接)在后台继续,测试里捕获的 starting 是 claim 结果,启动收尾由 act
+// 的刷新覆盖。
+function mount(options: { shouldApplyToEditor?: () => boolean; disabled?: boolean } = {}) {
   const connection = deferred<{ ok: true; runId: string }>();
   const mute = deferred<{ ok: true }>();
   const permissionRequired = vi.fn();
@@ -165,7 +168,7 @@ function mount(options: { shouldApplyToEditor?: () => boolean } = {}) {
     off: vi.fn(),
   } as unknown as Editor;
   const hook = renderHook(() =>
-    useVoiceInput(editor, false, undefined, { onMicrophonePermissionRequired: permissionRequired, ...options }),
+    useVoiceInput(editor, options.disabled ?? false, undefined, { onMicrophonePermissionRequired: permissionRequired, shouldApplyToEditor: options.shouldApplyToEditor }),
   );
   return { ...hook, api, connection, mute, permissionRequired, editorText: () => state.doc.textContent };
 }
@@ -406,6 +409,13 @@ describe('local voice capture independent of startup checks and cloud', () => {
     expect(mocks.stopEngine).toHaveBeenCalled();
     h.unmount();
     expect(h.api.cancel).toHaveBeenCalledTimes(1);
+  it('does not prewarm or start when the personal profile disables composer voice', () => {
+    const h = mount({ disabled: true });
+    expect(h.api.prewarm).not.toHaveBeenCalled();
+    expect(mocks.prepareMicrophone).not.toHaveBeenCalled();
+    expect(h.result.current.start()).toBe(false);
+    expect(h.api.start).not.toHaveBeenCalled();
+    expect(mocks.engines).toHaveLength(0);
   });
 
   it('keeps an authorized microphone closed through a short composer click', async () => {

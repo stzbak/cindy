@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { withTransientRemoteRetry } from '@cindy/maker-shared/device-link-contract';
 import { useAuth } from '@/auth/AuthContext';
@@ -11,8 +12,10 @@ import {
   type RemoteResourceHostTarget,
 } from '@/device-link/remoteResources';
 import { BOT_GROUP_TEAMMATES_COLLECTION_ID } from './botGroupRemote';
+import { isCompanionsEnabled } from '@/config/personalProfile';
 
 export function useHostTeammates(host: RemoteResourceHostTarget | null, enabled: boolean, search = '') {
+  const active = enabled && isCompanionsEnabled(Platform.OS);
   const { user, accountGeneration } = useAuth();
   const { invoke, openLink } = useDeviceLinkActions();
   const { i18n } = useTranslation();
@@ -26,7 +29,7 @@ export function useHostTeammates(host: RemoteResourceHostTarget | null, enabled:
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt(value => value + 1), []);
   useEffect(() => {
-    if (!enabled || !deviceId) return;
+    if (!active || !deviceId) return;
     let cancelled = false;
     const target = { deviceId, deviceName };
     setState((previous) => ({ scope, rows: previous.scope === scope ? previous.rows : [], loading: true, failed: false, readFailed: false }));
@@ -57,7 +60,7 @@ export function useHostTeammates(host: RemoteResourceHostTarget | null, enabled:
     const timer = query ? setTimeout(() => { void load(); }, 200) : undefined;
     if (!query) void load();
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [attempt, deviceId, deviceName, enabled, i18n.language, invoke, openLink, query, scope, user?.id]);
+  }, [active, attempt, deviceId, deviceName, i18n.language, invoke, openLink, query, scope, user?.id]);
   const own = state.scope === scope;
-  return { rows: own ? state.rows : [], loading: own && state.loading, failed: own && state.failed, readFailed: own && state.readFailed, retry };
+  return { rows: active && own ? state.rows : [], loading: active && own && state.loading, failed: active && own && state.failed, readFailed: own && state.readFailed, retry };
 }

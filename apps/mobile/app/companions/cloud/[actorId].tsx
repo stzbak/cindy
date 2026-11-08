@@ -1,6 +1,8 @@
 import { knownMobileDeviceName } from '@/device-link/deviceName';
-import { useLocalSearchParams } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useIsFocused } from 'expo-router/react-navigation';
+import { Platform } from 'react-native';
+import { isCompanionsEnabled } from '@/config/personalProfile';
 import { useAuth } from '@/auth/AuthContext';
 import { CloudCompanionScreen } from '@/session/CloudCompanionScreen';
 import { usePendingOpenArrival } from '@/session/pendingOpen';
@@ -10,6 +12,10 @@ function firstParam(value: string | string[] | undefined): string {
 }
 
 export default function CloudCompanionRoute() {
+  return isCompanionsEnabled(Platform.OS) ? <CloudCompanionRouteContent /> : <Redirect href="/devices" />;
+}
+
+function CloudCompanionRouteContent() {
   const params = useLocalSearchParams<{ actorId?: string | string[]; botId?: string | string[]; deviceId?: string | string[];
     deviceName?: string | string[]; title?: string | string[] }>();
   usePendingOpenArrival(params, useIsFocused());

@@ -4,8 +4,8 @@ import { companionWallpaperKey, useWallpaper } from '@/theme/wallpaper';
 import { useCloudCompanionHome } from '@/chat/useCloudCompanion';
 import { forwardedRequestDisplayText } from '@cindy/maker-shared/message-source';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { ActivityIndicator, RefreshControl, StyleSheet, View } from 'react-native';
+import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { ActivityIndicator, Platform, RefreshControl, StyleSheet, View } from 'react-native';
 import { CompanionDirectMessageList } from '@/session/CompanionDirectMessageList';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -29,6 +29,7 @@ import { useRemoteCompanionQuery } from '@/session/useRemoteCompanionQuery';
 import { useTheme, useThemedStyles, type ThemeColors } from '@/theme';
 import { fontWeight, lineHeight, radius, spacing, typeScale } from '@/theme/tokens';
 import { goBackGuarded } from '@/utils/backGuard';
+import { isCompanionsEnabled } from '@/config/personalProfile';
 
 const AVATAR_SIZE = 28;
 const PULL_REFRESH_FALLBACK_MS = 8000;
@@ -44,6 +45,10 @@ function isCachedDirectMessageThread(value: unknown): value is BotDirectMessageT
 }
 
 export default function CompanionDirectMessages() {
+  return isCompanionsEnabled(Platform.OS) ? <CompanionDirectMessagesContent /> : <Redirect href="/devices" />;
+}
+
+function CompanionDirectMessagesContent() {
   const params = useLocalSearchParams<{ deviceId: string; botId: string; threadId: string }>();
   const deviceId = typeof params.deviceId === 'string' ? params.deviceId : '';
   const botId = typeof params.botId === 'string' ? params.botId : '';

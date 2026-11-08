@@ -3,6 +3,8 @@ import { useIsFocused } from 'expo-router';
 import { RemoteSessionStoreSubscriptionGate } from './remoteSessionStore';
 import { useTeammateRoster } from './useTeammateRoster';
 import { useBotGroupRoster } from './useBotGroupRoster';
+import { Platform } from 'react-native';
+import { isCompanionsEnabled } from '@/config/personalProfile';
 
 const RosterContext = createContext<{
   roster: ReturnType<typeof useTeammateRoster>; groups: ReturnType<typeof useBotGroupRoster>;
@@ -20,7 +22,7 @@ export function HomeRosterStoreProvider({ children }: { children: ReactNode }) {
       return next;
     });
   }, []);
-  const enabled = readers.size > 0;
+  const enabled = readers.size > 0 && isCompanionsEnabled(Platform.OS);
   return <ReadersContext.Provider value={setReader}>
     <HomeRosterContent enabled={enabled}>{children}</HomeRosterContent>
   </ReadersContext.Provider>;
@@ -28,6 +30,7 @@ export function HomeRosterStoreProvider({ children }: { children: ReactNode }) {
 
 export function HomeRosterProvider({ children }: { children: ReactNode }) {
   const focused = useIsFocused();
+  const companionsEnabled = isCompanionsEnabled(Platform.OS);
   const setReader = useContext(ReadersContext);
   const owner = useId();
   useLayoutEffect(() => {
@@ -36,13 +39,13 @@ export function HomeRosterProvider({ children }: { children: ReactNode }) {
   }, [setReader, owner, focused]);
   if (setReader) return children;
   return <RemoteSessionStoreSubscriptionGate enabled={focused}>
-    <HomeRosterContent enabled={focused}>{children}</HomeRosterContent>
+    <HomeRosterContent enabled={focused && companionsEnabled}>{children}</HomeRosterContent>
   </RemoteSessionStoreSubscriptionGate>;
 }
 
 function HomeRosterContent({ children, enabled }: { children: ReactNode; enabled: boolean }) {
   const roster = useTeammateRoster(enabled);
-  const groups = useBotGroupRoster(roster.groupTargets, enabled);
+  const groups = useBotGroupRoster(enabled ? roster.groupTargets : [], enabled);
   const value = useMemo(() => ({ roster, groups }), [roster, groups]);
   return <RosterContext.Provider value={value}>{children}</RosterContext.Provider>;
 }
