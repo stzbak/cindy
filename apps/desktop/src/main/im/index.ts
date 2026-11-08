@@ -4,6 +4,7 @@ import * as bots from './host';
 import { createBotImTransport, removeWechatCompanionBinding, DINGTALK_CONFIG, WECOM_CONFIG } from './shared/botImTransportFactoryCore.js';
 import { configureCloudWechatManagement } from '../host-settings/managementBots.js';
 
+import { isImBotsEnabled } from '../../shared/personalProfile.js';
 import path from 'node:path';
 
 import { ipcMain, BrowserWindow, dialog, shell, type IpcMainEvent } from 'electron';
@@ -99,6 +100,7 @@ import { bindingStore, executeDetach } from './binding';
 import { IM_DEFAULT_EFFORT_OVERRIDES, IM_DEFAULT_SETTINGS, IM_DEFAULT_SETTINGS_CHANNELS } from '../../shared/imDefaultSettings';
 import { getAuthState } from '../authManager';
 import { getUpdateStatus, isUpdateRelaunchImminent } from '../updateService';
+import { isCompanionsEnabled } from '../../shared/personalProfile';
 
 import { createLogger } from '../logger';
 import { assertTrustedAppRendererEvent } from '../security/trustedAppRenderer';
@@ -184,6 +186,7 @@ const WECHAT_CONFIG: ImOrchestratorConfig = {
 };
 
 export function startImOrchestrators(): void {
+  if (!isImBotsEnabled(process.platform)) return;
   wechatCompatibilityPolicy.start();
   if (wired) return;
   wired = true;
@@ -584,6 +587,9 @@ async function initializeImConnection(): Promise<void> {
 }
 
 function startLocalTeammates() {
+  // Personal Windows keeps ordinary IM settings/connections, but never restores
+  // credentials or transports owned by a companion.
+  if (!isCompanionsEnabled(process.platform)) return;
   if (!regionalClientGate.enabled() || regionalClientGate.phase() === 'local') return startBotImConnections();
 }
 
@@ -598,7 +604,7 @@ export function enableRegionalClientHandoff(
   const secret = (name: string) => () => ownerScopedImSecrets.read(name)?.trim() || null;
   regionalClientGate.enable({
     ...ports,
-    teammates: { ...regionalTeammates, start: startBotImConnections },
+    teammates: { ...regionalTeammates, start: () => isCompanionsEnabled(process.platform) ? startBotImConnections() : Promise.resolve() },
     personal: [
       { platform: 'dingtalk', identity: secret('dingtalk-bot-app-key'), start: () => dingtalkIm.init(true), close: () => dingtalkIm.dispose(true) },
       { platform: 'wecom', identity: secret('wecom-bot-id'), start: () => wecomIm.init(true), close: () => wecomIm.dispose(true) },
@@ -611,6 +617,7 @@ export function enableRegionalClientHandoff(
       await quiesceRegionalSessions(listImOrchestrators());
     },
   });
+}
 }
 
 async function reconcileOwnerScopedImWorkingDirs(): Promise<void> {
@@ -806,6 +813,7 @@ export async function backfillImDefaultRoutesAtStartup(): Promise<void> {
 
 export function startImConnection(): void {
   if (retiringProfile) return;
+  if (!isImBotsEnabled(process.platform)) return;
   if (connectionLifecycle.isStarted()) {
     log.info('startImConnection: already started, skip');
     return;

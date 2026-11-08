@@ -536,6 +536,8 @@ export interface XdtHelperMcpDeps {
   subscriptionUsage?: SubscriptionUsageCallbacks;
   github?: GithubToolCallbacks;
   getSessionProject?: import('./xdt-helper/get_current_session_id.js').GetCurrentSessionIdDeps['getSessionProject'];
+  /** Host-level kill switch for every companion-only helper tool. */
+  enableCompanionTools?: boolean;
   logger?: LiziMcpLogger;
   appUpdate?: AppUpdateCallbacks;
   grokLogin?: GrokLoginCallbacks;
@@ -669,7 +671,9 @@ function createXdtHelperCore(
     const surface = await deps.resolveSurface({ sessionId }).catch(() => 'restricted' as const);
     if (surface === 'bot' || surface === 'bot-main') {
       const categories = remoteBotOnly ? REMOTE_BOT_ONLY_CATEGORIES : defaultCategories;
-      const botAllow = allow(new Set([...categories, 'bots']));
+      const allowed = new Set([...categories, 'bots']);
+      if (deps.enableCompanionTools === false) allowed.delete('bots');
+      const botAllow = allow(allowed);
       const topicsAllowed = surface === 'bot-main' && !context.hostCaller && !context.remoteHostId &&
         await deps.botDmThreads?.canUse(context).catch(() => false);
       return topicsAllowed ? botAllow : { ...botAllow, excludedTools: BOT_DM_THREAD_TOOLS };
