@@ -182,10 +182,13 @@ export function buildHomeDisplayPullDownActions(input: {
   teammates?: readonly { key: string; title: string; subtitle?: string }[];
   plugins?: readonly PluginSessionSource[];
   pluginHarnesses?: readonly HomeDisplayMenuPluginHarness[];
+  /** Personal Android hides companion filters and companion display settings. */
+  companionsEnabled?: boolean;
   dialogueCount: number;
   t: Translate;
 }): NativePullDownAction[] {
   const { state, t } = input;
+  const companionsEnabled = input.companionsEnabled !== false;
   const inboxMode = state.taskListMode === 'inbox';
   const groupSummary = [
     state.hasDeviceGroups && state.groupDevice ? t(`${MENU}.groupDevice`) : null,
@@ -344,12 +347,12 @@ export function buildHomeDisplayPullDownActions(input: {
         ]),
         section("filter.projects.list", projectRows),
       ]),
-      submenu("filter.teammates", t(`${MENU}.filterTeammatesHeading`), teammateValue, "person.2", [
+      ...(companionsEnabled ? [submenu("filter.teammates", t(`${MENU}.filterTeammatesHeading`), teammateValue, "person.2", [
         section("filter.teammates.allGroup", [
           checkable("filter.teammates.all", t(`${MENU}.filterAnySource`), state.teammateFilter === "all"),
         ]),
         ...(teammateRows.length > 0 ? [section("filter.teammates.list", teammateRows)] : []),
-      ]),
+      ])] : []),
       ...((plugins.length || pluginFilter !== "all") ? [submenu("filter.plugins", t("mcpApps.sessionSource"),
         Array.isArray(pluginFilter) ? selectedPlugins.map(source => source.name).join(" · ") : t(`mcpApps.sessionSource_${pluginFilter}`),
         "puzzlepiece.extension", [
@@ -474,6 +477,9 @@ export function buildHomeDisplayPullDownActions(input: {
           t(`${MENU}.taskInfoSection.meta`),
         ),
       ]),
+      ...(companionsEnabled ? [submenu("teammates", t("devices.companions.title"), "", "person.2", [
+        checkable("teammates.showCollapsedAvatars", t(`${MENU}.showCollapsedTeammateAvatars`), state.showCollapsedTeammateAvatars !== false),
+      ])] : []),
     ]),
   ];
 }
@@ -495,6 +501,7 @@ export function homeDisplayActionPatch(
   id: string,
   state: HomeDisplayMenuState,
 ): HomeDisplayPatch | null {
+  if (id === "teammates.showCollapsedAvatars") return { showCollapsedTeammateAvatars: !(state.showCollapsedTeammateAvatars ?? true) };
   if (id === "group.device") return { groupDevice: !state.groupDevice };
   if (id === "group.project") return { groupByProject: !state.groupByProject };
   if (id === "group.dialogue") return { groupDialogue: !state.groupDialogue };

@@ -164,7 +164,7 @@ interface GroupSyncController {
   ): void;
 }
 
-export function useRemoteGroupAssistantSessionSync(): void {
+export function useRemoteGroupAssistantSessionSync(enabled = true): void {
   const { dataOwnerId, isAuthenticated } = useAuth();
   const devices = useDeviceLinkDeviceList();
   const dataOwner = getDataOwnerGeneration();
@@ -176,6 +176,15 @@ export function useRemoteGroupAssistantSessionSync(): void {
     revokedDevicesStore.getSnapshot,
   );
   useEffect(() => {
+    if (!enabled) {
+      controllerRef.current = null;
+      if (owner !== null) {
+        owner = null;
+        byDevice.clear();
+        rebuildSnapshot();
+      }
+      return;
+    }
     if (owner !== nextOwner) {
       owner = nextOwner;
       byDevice.clear();
@@ -534,11 +543,12 @@ export function useRemoteGroupAssistantSessionSync(): void {
       timers.forEach(clearTimeout);
       clearAllCooldownWakes();
     };
-  }, [nextOwner, dataOwner]);
+  }, [nextOwner, dataOwner, enabled]);
 
   useEffect(() => {
+    if (!enabled) return;
     controllerRef.current?.reconcile(devices, revoked);
-  }, [devices, revoked, nextOwner, dataOwner]);
+  }, [devices, revoked, nextOwner, dataOwner, enabled]);
 }
 
 export function __resetRemoteGroupAssistantSessionsForTests(): void {

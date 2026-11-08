@@ -39,6 +39,7 @@ import {
   onVoiceInputReadinessChanged,
   prewarmVoiceInputProvider,
 } from './index.js';
+import { isAuxiliaryWindowPrewarmEnabled } from '../../shared/personalProfile.js';
 import {
   VOICE_INPUT_DICTIONARY_LEARNING_EVIDENCE_CHANNEL,
   VOICE_INPUT_DICTIONARY_LEARNING_TRACK_TIMEOUT_MS,
@@ -472,6 +473,7 @@ let overlayPrewarmAttempt = 0;
 let overlayPrewarmSkippedUntilReady = false;
 
 export function prewarmGlobalVoiceInputOverlay(): void {
+  if (!isAuxiliaryWindowPrewarmEnabled(process.platform)) return;
   if (!(registeredAccelerator ?? registeredNativeShortcutLabel)) return;
   if (getOverlayWindow()) return;
   const attempt = ++overlayPrewarmAttempt;
@@ -1533,8 +1535,10 @@ async function applyVoiceInputGlobalShortcut(
       modifiers: shortcut.modifiers,
       trigger: shortcut.trigger,
     });
-    void prewarmVoiceInputProvider();
-    setTimeout(() => prewarmGlobalVoiceInputOverlay(), 1500);
+    if (isAuxiliaryWindowPrewarmEnabled(process.platform)) {
+      void prewarmVoiceInputProvider();
+      setTimeout(() => prewarmGlobalVoiceInputOverlay(), 1500);
+    }
     return { ok: true };
   }
 
@@ -1611,8 +1615,10 @@ async function applyVoiceInputGlobalShortcut(
     stopNativeShortcutListenerPreservingCapture();
     linuxX11FunctionKeyShortcutListener.stop();
     log.info('Windows native global shortcut registered', { code: shortcut.code });
-    void prewarmVoiceInputProvider();
-    setTimeout(() => prewarmGlobalVoiceInputOverlay(), 1500);
+    if (isAuxiliaryWindowPrewarmEnabled(process.platform)) {
+      void prewarmVoiceInputProvider();
+      setTimeout(() => prewarmGlobalVoiceInputOverlay(), 1500);
+    }
     return { ok: true };
   }
 
@@ -1778,8 +1784,13 @@ async function applyVoiceInputGlobalShortcut(
   windowsFunctionKeyShortcutListener.stop();
   linuxX11FunctionKeyShortcutListener.stop();
   log.info('global shortcut registered', { accelerator });
-  void prewarmVoiceInputProvider();
-  setTimeout(() => prewarmGlobalVoiceInputOverlay(), 1500);
+  // First-press warmup: read auth.json now so the very first shortcut press
+  // does not pay for it on the critical path.
+  if (isAuxiliaryWindowPrewarmEnabled(process.platform)) {
+    void prewarmVoiceInputProvider();
+    // Personal Windows creates this only when the shortcut is actually used.
+    setTimeout(() => prewarmGlobalVoiceInputOverlay(), 1500);
+  }
   return { ok: true };
 }
 

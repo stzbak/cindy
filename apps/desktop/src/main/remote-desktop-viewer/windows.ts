@@ -191,6 +191,7 @@ export class RemoteDesktopViewerWindows {
     private readonly inactiveBoundIdleMs = DEFAULT_INACTIVE_BOUND_VIEWER_IDLE_MS,
     private readonly enableSpareReplenish = true,
     private readonly relay?: ViewerRelay,
+    private readonly prewarmEnabled = true,
   ) {}
   private activeDesktopEntries(deviceId: string, exclude?: Entry): Entry[] {
     const result: Entry[] = [];
@@ -546,6 +547,7 @@ export class RemoteDesktopViewerWindows {
     }
   }
   prewarm(): void {
+    if (!this.prewarmEnabled) return;
     if (isAppSessionBoundaryPending()) return;
     if (!getAppCapabilities().canUseDeviceLink && getPersistedAppSessionMode() !== 'cloud') return;
     if (![...this.entries].some((e) => e.connection.target === null))

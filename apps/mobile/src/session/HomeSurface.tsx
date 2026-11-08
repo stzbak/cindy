@@ -115,6 +115,15 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useAuth } from '@/auth/AuthContext';
 import { dismissStackToRoot } from '@/utils/navigationReset';
+import { isCompanionsEnabled } from '@/config/personalProfile';
+          activeTasksByTeammate={teammateTaskGrouping.byTeammateKey}
+          activeTasksByGroup={teammateTaskGrouping.byGroupId}
+          cloudTeammateIds={cloudTeammateIds}
+          cindyTeammateIds={cindyTeammateIds}
+          onOpenTask={openTeammateTask}
+          onNestedTaskKeys={updateNestedTaskKeys}
+        />
+        /> : null}
 import { HomeTeammatesSection, useHomeTeammatesSectionContext } from './HomeTeammatesSection';
 import { useSidebarSessionId } from './sidebarSessionSelection';
 import {
@@ -662,6 +671,7 @@ export function MobileHome(props: MobileHomeProps) {
 
 function HomeScreenContent({ active = true, width, newSessionInSystemBar = false, newSessionInHeader = false, currentSessionId, currentDeviceId, currentBotId, currentGroupId, highlightSidebarSelection, onSelectSession, runNavigation, newSessionActionRef, sessionRemovalBridgeRef }: MobileHomeProps) {
   const { tasks: ownedSharedTasks, sessions: ownedSharedSessions } = useContext(OwnedSharedTasksContext);
+  const companionsEnabled = isCompanionsEnabled(Platform.OS);
   const HOME_LIST_SUBSCRIPTION_OWNER = `device-list:${useId()}`;
   const embedded = width !== undefined;
   const selectedWallpaper = useWallpaper(embedded ? 'effective' : 'app');
@@ -2871,7 +2881,9 @@ function HomeScreenContent({ active = true, width, newSessionInSystemBar = false
   const cloudTeammates = useCloudCompanionHome(false);
   const cloudTeammateIds = useMemo(() => new Set(cloudTeammates.actors.filter(actor => actor.kind === 'bot').map(actor => actor.externalId)), [cloudTeammates.actors]);
   const cindyTeammateIds = useMemo(() => new Set(cloudTeammates.cindyIds), [cloudTeammates.cindyIds]);
-  const effectiveTeammateFilter = useMemo(() => normalizeTaskTeammateSelection(teammateFilter, cloudTeammateIds, cindyTeammateIds), [teammateFilter, cloudTeammateIds, cindyTeammateIds]);
+  const effectiveTeammateFilter = useMemo(() => companionsEnabled
+    ? normalizeTaskTeammateSelection(teammateFilter, cloudTeammateIds, cindyTeammateIds) : 'all',
+  [companionsEnabled, teammateFilter, cloudTeammateIds, cindyTeammateIds]);
   const visibleTeammateRows = useMemo(
     () =>
       cloudCompanionRows(
@@ -4523,10 +4535,11 @@ function HomeScreenContent({ active = true, width, newSessionInSystemBar = false
       teammates: teammateOptions,
       plugins: pluginSourceOptions,
       pluginHarnesses: pluginHarnessOptions,
+      companionsEnabled,
       state: displayMenuState,
       t,
     }),
-    [displayMenuState, teammateOptions, pluginSourceOptions, pluginHarnessOptions, projectFilterUniverse.dialogueCount, projectFilterUniverse.projects, selectedDeviceId, t],
+    [companionsEnabled, displayMenuState, teammateOptions, pluginSourceOptions, pluginHarnessOptions, projectFilterUniverse.dialogueCount, projectFilterUniverse.projects, selectedDeviceId, t],
   );
   const handleDisplayAction = useCallback((id: string) => {
     const hintPatch = homeFooterHintActionPatch(id, displayMenuState);
@@ -7538,28 +7551,30 @@ export const HomeListHeader = memo(function HomeListHeader({
         deviceNames={importDeviceNames}
         style={HOME_IMPORT_BANNER_STYLE}
       />
-      <MemoHomeTeammatesSection
-        viewMode={viewMode}
-        onChangeViewMode={onChangeViewMode}
-        showCollapsedAvatars={showCollapsedAvatars}
-        onChangeShowCollapsedAvatars={onChangeShowCollapsedAvatars}
-        context={context}
-        active={active}
-        refreshKey={refreshKey}
-        push={push}
-        swipeRegistry={swipeRegistry}
-        visible={visible}
-        query={query}
-        showFooter={showFooter}
-        runDisclosure={runDisclosure}
-        prepareDisclosure={prepareDisclosure}
-        activeTasksByTeammate={activeTasksByTeammate}
-        activeTasksByGroup={activeTasksByGroup}
-        cloudTeammateIds={cloudTeammateIds}
-        cindyTeammateIds={cindyTeammateIds}
-        onOpenTask={onOpenTask}
-        onNestedTaskKeys={onNestedTaskKeys}
-      />
+      {isCompanionsEnabled(Platform.OS) ? (
+        <MemoHomeTeammatesSection
+          viewMode={viewMode}
+          onChangeViewMode={onChangeViewMode}
+          showCollapsedAvatars={showCollapsedAvatars}
+          onChangeShowCollapsedAvatars={onChangeShowCollapsedAvatars}
+          context={context}
+          active={active}
+          refreshKey={refreshKey}
+          push={push}
+          swipeRegistry={swipeRegistry}
+          visible={visible}
+          query={query}
+          showFooter={showFooter}
+          runDisclosure={runDisclosure}
+          prepareDisclosure={prepareDisclosure}
+          activeTasksByTeammate={activeTasksByTeammate}
+          activeTasksByGroup={activeTasksByGroup}
+          cloudTeammateIds={cloudTeammateIds}
+          cindyTeammateIds={cindyTeammateIds}
+          onOpenTask={onOpenTask}
+          onNestedTaskKeys={onNestedTaskKeys}
+          />
+      ) : null}
       <HomeSharedTasksSection
         sharedRows={sharedRows}
         sharedCollapsed={sharedCollapsed}

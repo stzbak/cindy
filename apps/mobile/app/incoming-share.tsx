@@ -10,6 +10,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import { isCompanionsEnabled } from '@/config/personalProfile';
 import {
   ChevronDown,
   ChevronRight,
@@ -175,12 +176,13 @@ export default function IncomingShareScreen() {
   const { accountGeneration } = useAuth();
   const { readDeviceList, openLink, invoke, status, presenceVersion } = useDeviceLink();
   const revoked = useRevokedDevices();
-  const sharedHomeRoster = useHomeRosterReader(focused && !!activeBatch);
+  const companionsEnabled = isCompanionsEnabled(Platform.OS);
+  const sharedHomeRoster = useHomeRosterReader(companionsEnabled && focused && !!activeBatch);
   const useFallbackRoster = !sharedHomeRoster;
-  const fallbackRoster = useTeammateRoster(useFallbackRoster && focused && !!activeBatch);
+  const fallbackRoster = useTeammateRoster(companionsEnabled && useFallbackRoster && focused && !!activeBatch);
   const fallbackGroups = useBotGroupRoster(
     fallbackRoster.groupTargets ?? [],
-    useFallbackRoster && focused && !!activeBatch,
+    companionsEnabled && useFallbackRoster && focused && !!activeBatch,
   );
   const roster = sharedHomeRoster?.roster ?? fallbackRoster;
   const groups = sharedHomeRoster?.groups ?? fallbackGroups;
@@ -302,11 +304,13 @@ export default function IncomingShareScreen() {
     const peopleError = Boolean(roster.error || groups.error);
 
     const result: Row[] = [{ key: 'new', kind: 'new' }];
-    result.push({ key: 'companions', kind: 'heading', label: peopleHeading });
-    if (people.length) result.push({ key: 'companion-strip', kind: 'people', items: people });
-    if (peopleLoading) result.push({ key: 'companions-loading', kind: 'status', loading: true });
-    else if (!people.length) result.push({ key: 'companions-empty', kind: 'status', label: t('composer.incomingShare.noCompanions') });
-    if (peopleError) result.push({ key: 'companions-retry', kind: 'status', retry: 'roster', label: t('composer.incomingShare.retry') });
+    if (companionsEnabled) {
+      result.push({ key: 'companions', kind: 'heading', label: peopleHeading });
+      if (people.length) result.push({ key: 'companion-strip', kind: 'people', items: people });
+      if (peopleLoading) result.push({ key: 'companions-loading', kind: 'status', loading: true });
+      else if (!people.length) result.push({ key: 'companions-empty', kind: 'status', label: t('composer.incomingShare.noCompanions') });
+      if (peopleError) result.push({ key: 'companions-retry', kind: 'status', retry: 'roster', label: t('composer.incomingShare.retry') });
+    }
 
     result.push({ key: 'tasks', kind: 'heading', label: t('composer.incomingShare.tasks') });
     for (const entry of rankedTasks) {
@@ -321,7 +325,7 @@ export default function IncomingShareScreen() {
     else if (!rankedTasks.length) result.push({ key: 'tasks-empty', kind: 'status', label: t('composer.incomingShare.noTasks') });
     if (error) result.push({ key: 'tasks-retry', kind: 'status', retry: 'tasks', label: t('composer.incomingShare.retry') });
     return result;
-  }, [i18n.language, t, roster.items, roster.loading, roster.error, groups.items, groups.loading, groups.error, tasks, loading, error]);
+  }, [companionsEnabled, i18n.language, t, roster.items, roster.loading, roster.error, groups.items, groups.loading, groups.error, tasks, loading, error]);
 
   const text = activeBatch ? incomingShareText(activeBatch.payloads) : '';
   const hasUrlPayload = Boolean(

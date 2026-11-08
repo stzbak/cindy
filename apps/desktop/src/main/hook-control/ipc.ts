@@ -7,6 +7,7 @@ import { HookAuthorizationWindows } from '../instance-runtime/hook-authorization
 import { onQuit } from '../lifecycle.js';
 import { resolveOutboundDispatcher } from '../maker-host/outbound-fetch.desktop.js';
 import { registerGroupImageReader, fetchOfficialGroupImage } from './groupImageBridge.js';
+import { isImBotsEnabled } from '../../shared/personalProfile.js';
 
 import { requireXCompanion, resolveOfficialCompanionTarget } from './xCompanion.js';
 import { captureChannelAccount } from '../im/shared/openChannelSession.js';
@@ -1061,6 +1062,8 @@ export function registerHookControlIpc(): void {
   setOrgImLaneSource('wecom', () => manager && hookControlAvailable() ? manager.snapshot().wecom : null);
   setOrgImLaneSource('dingtalk', () => manager && hookControlAvailable() ? manager.snapshot().dingtalk : null);
   configureCloudHookManagement(() => { requireHookControl(); return ensureInstances().manager; });
+  // Personal 客户端在 Windows 上隐藏 IM bot 与官方 Hook 设置，不注册对应 IPC。
+  if (!isImBotsEnabled(process.platform)) return;
   registerTrustedHookControlHandler(HOOK_CONTROL_INVOKE.GET, async () => {
     if (!hookControlAvailable()) {
       const { workspaces } = await readPluginImProjectCatalog();
@@ -1402,6 +1405,7 @@ export function readXCompanionAssignment(): { botId: string; enabled: boolean } 
 }
 
 export function startHookControlAccount(): void {
+  if (!isImBotsEnabled(process.platform)) return;
   if (!hookControlAvailable()) return;
   ensureInstances().manager.activateAccount();
   void projectWorkspaceSync.run();

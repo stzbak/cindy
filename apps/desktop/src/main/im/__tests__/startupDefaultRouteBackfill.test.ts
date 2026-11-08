@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
   events: [] as string[],
+  enabled: true,
   started: false,
   relaunching: false,
   db: { owner: 'fake-startup-owner' },
@@ -41,6 +42,7 @@ vi.mock('../shared/botImPersonalAdoption', () => ({}));
 vi.mock('../shared/personalChannelIpc', () => ({}));
 vi.mock('../shared/botImFeishuRegistrationIpc', () => ({}));
 vi.mock('../shared/botImWecomRegistrationIpc', () => ({}));
+vi.mock('../../../shared/personalProfile', () => ({ isImBotsEnabled: () => h.enabled, isCompanionsEnabled: () => true }));
 vi.mock('../../localDb/client/current', () => ({ getDbClient: () => h.db }));
 vi.mock('../../maker-ipc/sessionRuntimeControl.js', () => ({}));
 vi.mock('../host', () => ({
@@ -92,7 +94,7 @@ vi.mock('../../security/trustedAppRenderer', () => ({}));
 vi.mock('../wechat/channelSettings', () => ({}));
 
 import { setHostClientMode } from '../../host-client-mode.js';
-import { startImConnection, stopImConnection } from '../index';
+import { startImConnection, startImOrchestrators, stopImConnection } from '../index';
 
 async function retiringIm() {
   // reset-modules: 资料交接会一次性锁存进程级退场状态，交接用例各自使用独立模块实例
@@ -101,6 +103,7 @@ async function retiringIm() {
 }
 
 beforeEach(() => {
+  h.enabled = true;
   h.events.length = 0;
   h.started = false;
   h.runStartup = false;
@@ -168,6 +171,17 @@ describe('IM startup legacy route backfill', () => {
     } finally {
       setHostClientMode(false);
     }
+  });
+
+  // Unit: disabled Personal IM must survive repeated DB/renderer-ready callbacks.
+  // Existing startup cases only cover enabled channels; no real transports are used.
+  it('does not wire channels, migrate settings or connect when IM bots are disabled', () => {
+    h.enabled = false;
+    startImOrchestrators();
+    startImConnection();
+    startImConnection();
+    expect(h.events).toEqual([]);
+    expect(h.backfill).not.toHaveBeenCalled();
   });
 
   it('starts backfill with current channel config and DB before connecting, without waiting for it', async () => {
