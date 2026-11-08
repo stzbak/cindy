@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as Updates from 'expo-updates';
-import { IS_OTA_SELFHOST, REVIEW_MODE } from '@/config/env';
+import { APP_PLATFORM, IS_OTA_SELFHOST, REVIEW_MODE } from '@/config/env';
+import { isPersonalAndroidUpdateFeedEnabled } from '@/config/personalProfile';
 import {
   runEmergencyOtaRecovery,
   runStartupOtaUpdate,
@@ -35,7 +36,18 @@ function logStartupOtaLaunch(outcome: StartupOtaOutcome): void {
 }
 
 export function useStartupOtaGate(channel: UpdateChannel = 'release'): boolean {
-  const baseEnabled = IS_OTA_SELFHOST && !__DEV__ && Updates.isEnabled && !REVIEW_MODE;
+  // 仅自建变体 + 非 dev + expo-updates 运行时可用才走热更门;其余一律直接放行。
+  // 审核模式(清单 review 送审版本号命中当前二进制版本)本门关闭:启动不走 JS
+  // 显式 check→fetch→reload,直接进主界面(expo-updates 原生层的后台静默检查是
+  // build-time 配置,不受此字段控制,边界见 maker-shared clientEndpoints 的
+  // CLIENT_ENDPOINT_REVIEW_KEY)。REVIEW_MODE 是 live binding,本 hook 挂载在
+  // 端点闸门 ready 之后,读到的必是清单匹配结果。
+  const baseEnabled =
+    IS_OTA_SELFHOST &&
+    !__DEV__ &&
+    Updates.isEnabled &&
+    !REVIEW_MODE &&
+    !isPersonalAndroidUpdateFeedEnabled(APP_PLATFORM);
   const [ready, setReady] = useState(!baseEnabled);
   const started = useRef(false);
 

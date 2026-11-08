@@ -50,6 +50,7 @@ import { useAnswerComposerExpanded } from './useAnswerComposerExpanded';
 import { useAskUserDictation } from './useAskUserDictation';
 import { extractClipboardImageSources, useQuestionImageAttachments } from './useQuestionImageAttachments';
 import { VoiceInputStatusNotice } from '@/voice-input/VoiceInputStatusNotice';
+import { isComposerVoiceInputEnabled } from '../../../shared/personalProfile';
 import { parseVoiceQuestionSelection, type VoiceQuestionBridge, type VoiceQuestionTarget } from './voiceQuestionSelection';
 
 const ASK_USER_ANSWER_MAX_HEIGHT_PX = 148;
@@ -1347,6 +1348,7 @@ function AskUserQuestionForm({
     </div>
   );
 
+  const composerVoiceInputEnabled = isComposerVoiceInputEnabled(window.electronAPI?.platform ?? '');
   const stackComposer = composerExpanded || hasAttachedImages;
   const canSubmitCustom = Boolean(
     customInput.trim() ||
@@ -1418,7 +1420,7 @@ function AskUserQuestionForm({
             {imageThumbnailStrip}
             <AutoGrowingAnswerTextarea
               textareaRef={inputRef}
-              voice={voiceBridge ? undefined : dictation}
+              voice={composerVoiceInputEnabled && !voiceBridge ? dictation : undefined}
               value={answerValue}
               readOnly={voiceLocked}
               onCompositionStart={markStarted}
@@ -1453,7 +1455,7 @@ function AskUserQuestionForm({
             />
             <div className={cn('flex items-center justify-end gap-2', stackComposer ? 'w-full' : 'shrink-0')}>
               {addImageButton}
-              {!voiceBridge && (
+              {composerVoiceInputEnabled && !voiceBridge && (
                 <VoiceInputButton
                   testId="ask-user-voice"
                   samplesRef={dictation.samplesRef}
@@ -1529,7 +1531,7 @@ function AskUserQuestionForm({
               {showShortcutHints && <span className="sr-only">{options.length + 1}</span>}
             </button>
             {addImageButton}
-            {!voiceBridge && (
+            {composerVoiceInputEnabled && !voiceBridge && (
               <VoiceInputButton
                 testId="ask-user-voice"
                 samplesRef={dictation.samplesRef}
@@ -1921,7 +1923,7 @@ function AskUserQuestionForm({
               {imageThumbnailStrip}
               <AutoGrowingAnswerTextarea
                 textareaRef={inputRef}
-                voice={voiceBridge ? undefined : dictation}
+                voice={composerVoiceInputEnabled && !voiceBridge ? dictation : undefined}
                 value={answerValue}
                 readOnly={voiceLocked}
                 onCompositionStart={markStarted}
@@ -1954,7 +1956,7 @@ function AskUserQuestionForm({
               />
               <div className={cn('flex items-center justify-end gap-2', stackComposer ? 'w-full' : 'shrink-0')}>
                 {addImageButton}
-                {!voiceBridge && (
+                {composerVoiceInputEnabled && !voiceBridge && (
                   <VoiceInputButton
                     testId="ask-user-voice"
                     samplesRef={dictation.samplesRef}

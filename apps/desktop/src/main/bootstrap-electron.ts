@@ -234,6 +234,7 @@ import {
 import { isHardwareAccelerationDisabled } from './gpuRenderingPolicy.js';
 import { isAllowedBillingMailtoRequest } from '../shared/billing.js';
 import { parseDesktopQrHandoffId } from '../shared/authIpc';
+import { isCompanionsEnabled, isAuxiliaryWindowPrewarmEnabled, isImBotsEnabled } from '../shared/personalProfile.js';
 import path from 'node:path';
 import fs from 'node:fs';
 import { textFilePreviewResult, TEXT_PREVIEW_LIMIT_MB } from './text-file-preview';
@@ -4743,6 +4744,7 @@ registerRsbWindowIpc({
 
 
 const sidebarTabWindowsController = new SidebarTabWindowsController({
+  prewarmEnabled: isAuxiliaryWindowPrewarmEnabled(process.platform),
   createWindow: (cascadeIndex) => createSidebarTabWindow(cascadeIndex),
   enableSpareReplenish: false,
   positionWindow: (win, point) => {
@@ -4845,6 +4847,7 @@ const remoteDesktopViewerWindows = new RemoteDesktopViewerWindows(
   undefined,
   false,
   viewerRelay,
+  isAuxiliaryWindowPrewarmEnabled(process.platform),
 );
 remoteDesktopViewerWindows.register(pluginLiveScreenViews);
 function readViewerResumeOwnerKey(): string | null {
@@ -6925,6 +6928,9 @@ const createWindow = (initialRoute?: '/cc-agent') => {
     resourceUsagePrewarmTimer = setTimeout(() => {
       resourceUsagePrewarmTimer = null;
       if (isQuitting || mainWindowRef !== mainWindow || mainWindow.isDestroyed()) return;
+      // Owner-selected Personal exception to the upstream auxiliary prewarm baseline.
+      // Cold opens still use the existing ready handshake, security and recovery paths.
+      if (!isAuxiliaryWindowPrewarmEnabled(process.platform)) return;
       resourceUsageWindowController.setLocale(
         currentApplicationMenuLocale ?? getInitialApplicationLocale(),
       );
@@ -12738,11 +12744,13 @@ async function initializeReadyDesktop(): Promise<void> {
       );
     }
   }
-  im.registerIpc();
-  registerTelegramBotConfigIpc();
-  registerBotImConnectionIpc();
-  if (!hostClientMode) setTelegramRemoteSource(telegramIm);
-  startImOrchestrators();
+  if (isImBotsEnabled(process.platform)) {
+    im.registerIpc();
+    registerTelegramBotConfigIpc();
+    registerBotImConnectionIpc();
+    if (!hostClientMode) setTelegramRemoteSource(telegramIm);
+    startImOrchestrators();
+  }
   ipcMain.handle('app:ready-for-bot', async (event) => {
     assertTrustedAppRendererEvent(event);
     if (!hostClientMode) {

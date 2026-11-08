@@ -83,6 +83,7 @@ import type { SessionSidebarToggleState } from '@/session/sessionSidebarIntent';
 import { PaneChromeFrame, PaneContentSlide, PaneReadableWidth, useSessionPaneMotion } from '@/session/sessionPaneMotion';
 import { nativeComposerAvailable, nativeComposerEarlyEditsAvailable } from '@/session/ComposerNativeInput';
 import { getActiveMobileSessionRealm } from '@/config/env';
+import { isCompanionsEnabled } from '@/config/personalProfile';
 import { FailedScheduleNotice } from '@/session/FailedScheduleNotice';
 import { shouldShowFailedScheduleNotice, type FailedScheduleRunSnapshot } from '@cindy/maker-shared/schedule-model';
 import {
@@ -179,7 +180,7 @@ import {
   requestRecordingPermissionsAsync,
 } from 'expo-audio';
 import { renderConversationShareHtmlToPng } from 'xdt-screenshot-monitor';
-import { Stack, useFocusEffect, useIsFocused, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { Redirect, Stack, useFocusEffect, useIsFocused, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { HEADER_HIDDEN_OPTIONS, stackGestureOptions } from '@/platform/stackScreenOptions';
 import { useTaskLiveScreens } from '@/remote-desktop/useTaskLiveScreens';
 import { liveScreenParam } from '@/remote-desktop/liveScreen';
@@ -1406,6 +1407,10 @@ function composerDraftScopeKey(sessionId: string, routeDraft: string | null): st
 const MemoizedSessionScreenContent = memo(SessionScreenContent);
 
 export default function SessionScreen() {
+  const params = useLocalSearchParams<{ resourceKind?: string | string[] }>();
+  if (!isCompanionsEnabled(Platform.OS) && readRouteParam(params.resourceKind) === 'bot') {
+    return <Redirect href="/devices" />;
+  }
   return (
     <SessionTaskLayout>
       {(chrome) => (
@@ -6949,6 +6954,7 @@ function SessionScreenContent({ beforeSessionSwitchRef, deferSendNavigationRef, 
   const stopReplyForRecording = useRef<(() => void) | null>(null);
   const startVoiceRecording = async () => {
     const requestedAt = Date.now();
+    if (!shouldShowMobileVoiceUi(Platform.OS)) return;
     if (
       voicePermissionRequestInFlightRef.current
       || voiceStartupInFlightRef.current
@@ -7469,6 +7475,7 @@ function SessionScreenContent({ beforeSessionSwitchRef, deferSendNavigationRef, 
 
   const handleVoiceButtonPressIn = () => {
     voiceStartedOnPressInRef.current = false;
+    if (!shouldShowMobileVoiceUi(Platform.OS)) return;
     if (voiceIsProcessing) return;
     if (voiceRecordingActiveRef.current || voiceState === 'listening') return;
     if (!deviceId || !isMobileRealtimeAudioAvailable()) return;

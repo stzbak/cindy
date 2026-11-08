@@ -3,6 +3,7 @@ import { Alert, Linking, Platform } from 'react-native';
 import * as Application from 'expo-application';
 import * as Updates from 'expo-updates';
 import { i18n } from '@/i18n';
+import { isPersonalAndroidUpdateFeedEnabled } from '@/config/personalProfile';
 import {
   APP_BINARY_VERSION,
   DESKTOP_PACKAGE_VERSION,
@@ -121,6 +122,7 @@ export function useBundleUpdatePrompt({
   channel = resolveUpdateChannelForDevice(),
 }: Options = {}) {
   const [state, setState] = useState<CheckState>('idle');
+  const personalAndroidUpdates = isPersonalAndroidUpdateFeedEnabled(Platform.OS);
   const bundleCheckEnabled = shouldCheckBundleUpdate({
     isSelfHosted: IS_OTA_SELFHOST,
     isReviewMode: REVIEW_MODE,
@@ -152,6 +154,9 @@ export function useBundleUpdatePrompt({
       const evaluation = evaluateBundleUpdate({
         currentRuntimeVersion: Updates.runtimeVersion,
         currentVersion: APP_BINARY_VERSION || null,
+        currentBuildNumber: personalAndroidUpdates
+          ? Application.nativeBuildVersion
+          : undefined,
         latest,
       });
       if (evaluation.needsUpdate) {
@@ -171,7 +176,7 @@ export function useBundleUpdatePrompt({
     } finally {
       inFlightChannels.current.delete(channel);
     }
-  }, [auto, bundleCheckEnabled, channel, notifyWhenUpToDate]);
+  }, [auto, bundleCheckEnabled, channel, notifyWhenUpToDate, personalAndroidUpdates]);
 
   useEffect(() => {
     if (!auto || !bundleCheckEnabled) return;

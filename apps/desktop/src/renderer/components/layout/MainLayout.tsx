@@ -224,6 +224,7 @@ import { useSessionEntryLocationCommits } from '@/features/bots/useSessionEntryL
 import { islandEntryRouteState, requestIslandEntryAlertDisposal } from '@/features/bots/islandEntryAlert';
 import { requestProviderShareJoin } from '@/features/provider-share/joinIntent';
 import { notifyDeviceSharesChanged } from '@/features/device-link/useDeviceShares';
+import { isCompanionsEnabled, isCompanionCallsEnabled } from '../../../shared/personalProfile';
 import { ProviderShareGlobalHost } from '@/features/provider-share/ProviderShareGlobalHost';
 import { RelayShareGlobalHost } from '@/features/relay-share/RelayShareGlobalHost';
 import { applyScreenshotComposeRequest } from '@/features/region-screenshot/screenshotTaskHandoff';
@@ -516,6 +517,8 @@ export function MainLayout() {
 }
 
 function MainLayoutContent() {
+  const companionCallsEnabled = isCompanionCallsEnabled(window.electronAPI?.platform ?? '');
+  const companionsEnabled = isCompanionsEnabled(window.electronAPI?.platform ?? '');
   useRememberMainEntry();
   useActiveCompanionWallpaper();
   const isWaitingForSpareAssignment = useIsSecondaryWindowWaitingForAssignment();
@@ -874,13 +877,14 @@ function MainLayoutContent() {
       return () => isDataOwnerGenerationCurrent(owner);
     },
     isRemoteDevice: async (deviceId) => deviceId !== await window.electronAPI.getDeviceId(),
-    readKnownBotRoute: (sessionId, messageClientId) => botRouteForOwnedSession(getBotProfiles(), sessionId, messageClientId)
-      ?? remoteBotRouteForSession(cloudRemoteBots(getCompanionCloudSnapshot(), readRemoteBots()), sessionId, true),
-    resolveBotRoute: (sessionId, messageClientId) => resolveBotRouteForSessionEntry(sessionId, {
+    readKnownBotRoute: (sessionId, messageClientId) => companionsEnabled ? botRouteForOwnedSession(getBotProfiles(), sessionId, messageClientId)
+      ?? remoteBotRouteForSession(cloudRemoteBots(getCompanionCloudSnapshot(), readRemoteBots()), sessionId, true) : null,
+    resolveBotRoute: (sessionId, messageClientId) => companionsEnabled ? resolveBotRouteForSessionEntry(sessionId, {
       readProfiles: getBotProfiles,
       loadProfiles: ensureBotProfilesLoaded,
-    }, messageClientId),
+    }, messageClientId) : Promise.resolve(null),
     openBotRoute: (route, islandEntryId, messageClientId, sessionId) => {
+      if (!companionsEnabled) return;
       if (messageClientId && sessionId) {
         sessionEntryDepsRef.current.navigate(route, { state: {
           ...(islandEntryId ? islandEntryRouteState(islandEntryId) : {}),
@@ -974,6 +978,7 @@ function MainLayoutContent() {
         | { type: 'settings'; tab: 'voice-input' | 'providers' | 'billing' | 'remote-control' | 'builtin-tools' | 'im-bot' | 'model-groups'; focusDeviceId?: string; connect?: string; intent?: 'topup'; imGroup?: 'cindy' | 'personal'; imApp?: 'wechat' | 'feishu' | 'telegram' | 'slack' | 'discord' | 'wecom' | 'dingtalk' | 'x' },
     ) => {
       if (payload.type === 'chat-message') {
+        if (!companionsEnabled) return;
         const search = new URLSearchParams({ messageId: payload.messageId });
         if (payload.threadRootId) search.set('threadRootId', payload.threadRootId);
         if (payload.conversationKind === 'direct') search.set('conversationKind', 'direct');
@@ -981,10 +986,12 @@ function MainLayoutContent() {
         return;
       }
       if (payload.type === 'chat-invite') {
+        if (!companionsEnabled) return;
         requestChatInvite(payload.token);
         return;
       }
       if (payload.type === 'chat-invite-malformed') {
+        if (!companionsEnabled) return;
         reportMalformedChatInvite();
         return;
       }
@@ -2616,8 +2623,8 @@ function MainLayoutContent() {
       <FeishuConflictDialogHost />
       <ProviderShareGlobalHost manualOnly={isSecondaryWindow()} />
       <RelayShareGlobalHost manualOnly={isSecondaryWindow()} />
-      {!isSecondaryWindow() && <ChatInviteHost />}
-      {isSecondaryWindow() ? <RemoteVoiceCallSurface /> : <GlobalVoiceCallHost />}
+      {!isSecondaryWindow() && companionsEnabled && <ChatInviteHost />}
+      {companionCallsEnabled && (isSecondaryWindow() ? <RemoteVoiceCallSurface /> : <GlobalVoiceCallHost />)}
       {sharedTaskInvitation && !legalTermsGateBlocking && (
         <Suspense fallback={null}>
           <JoinSharedTaskDialog

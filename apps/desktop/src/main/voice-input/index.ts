@@ -8,6 +8,7 @@ import {
   VOICE_CONVERSATION_ACTIVE_MESSAGE,
   VOICE_INPUT_LOCAL_MODEL_UNAVAILABLE_MESSAGE,
 } from '../../shared/voiceInputErrors.js';
+import { isCompanionCallsEnabled } from '../../shared/personalProfile.js';
 import { app, ipcMain, shell, systemPreferences, type WebContents } from 'electron';
 import fs from 'node:fs/promises';
 
@@ -2428,8 +2429,8 @@ export function registerVoiceInputIpc(): void {
     invalidateVoiceInputReadiness();
     void refreshVoiceInputReadinessCache('offline-asr-settings-changed');
   });
-  voiceConversationDictation =
-    registerVoiceConversationIpc({
+  voiceConversationDictation = isCompanionCallsEnabled(process.platform)
+    ? registerVoiceConversationIpc({
       getSettings: () => voiceInputDataStore.getSettings(),
       createAudioGate: (onFiltered) => getSpeakerFilterService().createGate(voiceInputDataStore.getSettings(), onFiltered),
       updateSettings: patch => voiceInputDataStore.updateSettings(patch),
