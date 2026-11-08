@@ -149,7 +149,9 @@ function runForgeMake({
     ...process.env,
     NODE_ENV: 'production',
     ...desktopClientBuildEnv({ allowEnvOverride: false, authRegion: region }),
-    ...desktopLogUploadBuildEnv({ authRegion: region, allowMissing: versionless }),
+    // Personal Windows has no official private log-upload config; explicit Personal builds may omit it.
+    // allowMissing only relaxes a missing file; malformed content still fails.
+    ...desktopLogUploadBuildEnv({ authRegion: region, allowMissing: versionless || (platform === 'win32' && process.env.CINDY_PERSONAL_BUILD === '1') }),
     CINDY_AUTH_REGION: region,
     APP_VERSION: version,
     CINDY_WEBAUTHN_APPLE_TEAM_ID: webAuthnAppleTeamId ?? '',

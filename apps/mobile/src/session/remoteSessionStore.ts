@@ -4,6 +4,8 @@ import { isTeammateTask } from './teammateTaskSource';
 import { isMobileOverloadError } from './chatErrorExplain';
 import type { MobileLinkedTaskStatus } from './companionStartedTasks';
 import { applyMobileSessionRebalancePreferencePatch } from './sessionRebalanceCache';
+import { Platform } from 'react-native';
+import { isCompanionsEnabled } from '@/config/personalProfile';
 import { receiveTokenSpeedSnapshot, type TokenSpeedSnapshot } from '@cindy/maker-shared/usage-format';
 import { historyTurnEnded, isHistoryViewUnavailable, nextHistoryCacheReceipt } from '@cindy/maker-shared/message-window';
 import {
@@ -1953,6 +1955,7 @@ function isDetailOnlySession(session: RemoteSession): boolean {
 
 function reconcileVisibleSessions(): void {
   const next = mergedSessions.filter((session) => !session.creationPreviewOnly && !isDetailOnlySession(session)
+    && (isCompanionsEnabled(Platform.OS) || session.source !== 'bot')
     && sessionListRemovalPreviews.pendingFields(session.id).length === 0
     && (CINDY_MAKE_ENABLED || !isCindyMakeSource(session.source)));
   if (!sameElementRefs(visibleSessions, next)) visibleSessions = next;

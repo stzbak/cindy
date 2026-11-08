@@ -27,6 +27,8 @@ interface ControllerLogger {
 }
 
 export interface SidebarTabWindowsControllerDeps {
+  /** Personal profile may opt out of startup and replacement spare windows. */
+  prewarmEnabled?: boolean;
   createWindow: (cascadeIndex: number) => BrowserWindow;
   broadcastState: (state: SidebarTabWindowsState) => void;
   sendToWindow: (win: BrowserWindow, channel: string, payload: unknown) => void;
@@ -101,6 +103,7 @@ export class SidebarTabWindowsController {
   }
 
   prewarm(): void {
+    if (this.deps.prewarmEnabled === false) return;
     if (this.disposed) return;
     if (this.spare && !this.spare.win.isDestroyed()) return;
     this.spare = this.createSlot();
@@ -687,7 +690,7 @@ export class SidebarTabWindowsController {
   }
 
   private scheduleSpareReplenish(): void {
-    if (this.deps.enableSpareReplenish === false || this.disposed || this.replenishTimer) return;
+    if (this.deps.enableSpareReplenish === false || this.deps.prewarmEnabled === false || this.disposed || this.replenishTimer) return;
     this.replenishTimer = setTimeout(() => {
       this.replenishTimer = null;
       this.prewarm();

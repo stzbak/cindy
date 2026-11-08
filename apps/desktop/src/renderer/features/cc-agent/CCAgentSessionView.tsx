@@ -406,6 +406,7 @@ import { SessionQuickSendProvider, type SessionQuickSend } from '@/components/ch
 import { RICH_ANSWER_CALL_CHANNEL, type RichPluginCallResult } from '@cindy/maker-shared/rich-answer';
 import type { AttachedFile, ComposerBotMention, MentionedResource } from '@/lib/fileTypes';
 import { serializeAttachedFiles } from '@/lib/messageAttachmentPayload';
+import { isCompanionsEnabled } from '../../../shared/personalProfile';
 import { startReviewOnDevice } from '@/lib/startReviewOnDevice';
 import { cleanupStagedChatAttachmentFiles } from '@/lib/chatAttachmentStageCleanup';
 import {
@@ -993,6 +994,7 @@ function CCAgentSessionContent({
   const inheritedSessionNavigate = useSessionNavigationIntent();
   const navigationMode = navigationModeProp ?? inheritedNavigationMode;
   const onSessionNavigate = onSessionNavigateProp ?? inheritedSessionNavigate ?? undefined;
+  const companionsEnabled = isCompanionsEnabled(window.electronAPI?.platform ?? '');
   const { t, i18n } = useTranslation();
   const uiLocale = i18n.resolvedLanguage ?? i18n.language;
   const hasWorkdirMenu = usePluginUiHas('workdir.menu');
@@ -7079,7 +7081,7 @@ function CCAgentSessionContent({
                         }
                       : undefined
                   }
-                  botMentions={composerBotMentions}
+                  botMentions={companionsEnabled ? composerBotMentions : []}
                   hideRuntimeControls={hideRuntimeControls}
                 />
                 </>

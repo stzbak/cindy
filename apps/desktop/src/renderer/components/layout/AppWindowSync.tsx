@@ -1,3 +1,4 @@
+import { isCompanionsEnabled } from '../../../shared/personalProfile';
 import { useEffect } from 'react';
 import { useAppShellCover } from '@/contexts/AppShellCoverContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -15,18 +16,14 @@ import { isSidebarWindow } from '@/lib/sidebarWindow';
 import { AppBadgeAttentionSync } from './AppBadgeAttentionSync';
 
 function ReadyAppWindowSync() {
+  const companionsEnabled = isCompanionsEnabled(window.electronAPI?.platform ?? '');
   const owner = getDataOwnerGeneration();
-  useEffect(() => startBotReadStateSync(), [owner]);
-  useBotUnreadSync();
-  useRemoteBotSync();
-  useEffect(() => startBotGroupOutbox(), [owner]);
-  if (isSecondaryWindow()) return null;
-  return (
-    <>
-      <AppBadgeAttentionSync />
-      <MenubarDeviceIconSync />
-    </>
-  );
+  // Register read bootstrap before list effects can discover new identities.
+  useEffect(() => companionsEnabled ? startBotReadStateSync() : undefined, [owner, companionsEnabled]);
+  useBotUnreadSync(companionsEnabled);
+  useRemoteBotSync(companionsEnabled);
+  useEffect(() => companionsEnabled ? startBotGroupOutbox() : undefined, [owner, companionsEnabled]);
+  return isSecondaryWindow() ? null : <AppBadgeAttentionSync />;
 }
 
 export function AppWindowSync() {

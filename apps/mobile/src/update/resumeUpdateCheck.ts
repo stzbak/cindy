@@ -23,6 +23,13 @@ export interface ResumeUpdateCheckDeps {
   fetchLatest: () => Promise<unknown>;
   getCurrentRuntimeVersion: () => string | null | undefined;
   getCurrentVersion: () => string | null | undefined;
+  /** Personal Android compares the native build number for full-APK releases. */
+  getCurrentBuildNumber?: () => string | number | null | undefined;
+  /**
+   * 强更时的唯一 UI 出口(实参是 promptBundleUpdate → 进入模块级阻断态)。
+   * 契约:实现必须幂等 —— 本层每次命中强更都会上报,不做去重;
+   * 实现因故无法给出出口(如拿不到安装地址)时应自行 no-op,不要留下无出口的阻断屏。
+   */
   onForcedUpdate: (evaluation: BundleUpdateEvaluation) => void;
   onAvailableUpdate?: (evaluation: BundleUpdateEvaluation) => void;
   now: () => number;
@@ -86,6 +93,7 @@ export function createResumeUpdateChecker(
       const evaluation = evaluateBundleUpdate({
         currentRuntimeVersion: deps.getCurrentRuntimeVersion(),
         currentVersion: deps.getCurrentVersion(),
+        currentBuildNumber: deps.getCurrentBuildNumber?.(),
         latest,
       });
       if (!evaluation.needsUpdate || !evaluation.target) return 'up-to-date';

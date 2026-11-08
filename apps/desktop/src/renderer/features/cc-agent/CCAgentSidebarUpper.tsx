@@ -91,6 +91,7 @@ import { useCompanionCloud } from '@/features/bots/companionCloudStore';
 import { sharedTaskErrorKey } from '@/features/device-link/sharedTaskCompatibility';
 import { isSharedTaskPeer } from '@cindy/device-link';
 import { stripTrailingPathSeparators } from '../../../shared/pathText';
+import { isCompanionsEnabled } from '../../../shared/personalProfile';
 import {
   SessionAttentionUrgencyProvider,
   useSessionAttentionUrgencySet,
@@ -574,9 +575,11 @@ export function CCAgentSidebarUpper() {
   useOwnTopNavScrollableRows(true);
   const hiddenProjects = useHiddenProjects();
   const { hiddenProjectKeys, initialSnapshot: sidebarSettingsSnapshot } = hiddenProjects;
-  const creatorOptions = useTaskCreatorOptions();
+  const companionsEnabled = isCompanionsEnabled(localPlatform);
+  const allCreatorOptions = useTaskCreatorOptions();
+  const creatorOptions = companionsEnabled ? allCreatorOptions : [];
   const searchSources = useSidebarSearchSources();
-  const sidebarFilter = useSidebarFilter(hiddenProjectKeys, sidebarSettingsSnapshot, creatorOptions, searchSources);
+  const sidebarFilter = useSidebarFilter(hiddenProjectKeys, sidebarSettingsSnapshot, creatorOptions, companionsEnabled, searchSources);
   const { mode: taskListMode } = useTaskListMode();
   const includeArchived = sidebarFilter.status;
   const sessionsHook = useCCSessions({ includeArchived });
@@ -1067,6 +1070,7 @@ function ExpandedView({
   const { t, i18n } = useTranslation();
   const location = useLocation();
   const localPlatform = window.electronAPI.platform;
+  const companionsEnabled = isCompanionsEnabled(localPlatform);
   const sessions = useMemo(
     () => CINDY_MAKE_ENABLED
       ? sessionsHook.sessions
@@ -1809,7 +1813,10 @@ function ExpandedView({
   );
 
   const { search, openSignal } = useConversationSearchContext();
-  const teammateMatches = useTeammateSearchMatches(search.pinnedOnly ? '' : search.trimmed, search.lockedSessionGroupName);
+  const teammateMatches = useTeammateSearchMatches(
+    companionsEnabled ? (search.pinnedOnly ? '' : search.trimmed) : '',
+    search.lockedSessionGroupName,
+  );
   const gcProjectKeys = useMemo(
     () => projectUniverse.projects.map((p) => p.projectKey),
     [projectUniverse.projects],
@@ -2108,6 +2115,7 @@ function ExpandedView({
   }, [
     activeSessionId,
     attentionKinds,
+    companionsEnabled,
     displayRunningSessionIds,
     remoteActivityRevision,
     remoteUnreadScheduleRows,
@@ -3726,7 +3734,7 @@ function ExpandedView({
             </div>
           ) : null}
           <div hidden={searchActive} className="flex flex-col gap-2">
-            <TeammatesSection onNestedTaskKeys={updateNestedTaskKeys} inboxNow={inboxNow} />
+            {companionsEnabled && <TeammatesSection onNestedTaskKeys={updateNestedTaskKeys} inboxNow={inboxNow} />}
             <SharedTasksSection activeSessionId={activeSessionId} localSessions={sessions}
               runningSessionIds={displayRunningSessionIds} attachedSessionIds={attachedSessionIds} notifications={sidebarNotifications}
               onAction={handleActionClick} onRename={handleRename} onTogglePin={handleTogglePin}
@@ -4067,7 +4075,9 @@ function CollapsedView({
   const location = useLocation();
   const isCollapsed = useSidebarCollapsedState();
   const projectFilterRequest = useConversationSearchRequest();
-  const teammateUnread = useNavigationAttention().teammates;
+  const companionsEnabled = isCompanionsEnabled(window.electronAPI?.platform ?? '');
+  const navigationAttention = useNavigationAttention();
+  const teammateUnread = companionsEnabled ? navigationAttention.teammates : 0;
   const { navigateToView } = useActiveMainView();
   const onBotsRoute = location.pathname === '/bots' || location.pathname.startsWith('/bots/');
   const selectedMachineId = useEffectiveSelectedMachineId();
@@ -4142,26 +4152,28 @@ function CollapsedView({
         />
       </div>
 
-      <SidebarIconButton
-        icon={Bot}
-        label={t('sidebar.tabs.bots')}
-        active={onBotsRoute}
-        aria-description={teammateUnread > 0 ? t('sidebar.teammateUnreadCount', { count: teammateUnread }) : undefined}
-        badge={teammateUnread > 0 ? (
-          <CountBadge count={teammateUnread} label={t('sidebar.teammateUnreadCount', { count: teammateUnread })} />
-        ) : undefined}
-        onMouseEnter={() => {
-          preloadBotChatRoute('home');
-          preloadBotChatRoute('local');
-          preloadBotChatRoute('group');
-        }}
-        onFocus={() => {
-          preloadBotChatRoute('home');
-          preloadBotChatRoute('local');
-          preloadBotChatRoute('group');
-        }}
-        onClick={() => navigateToView('bots')}
-      />
+      {companionsEnabled && (
+        <SidebarIconButton
+          icon={Bot}
+          label={t('sidebar.tabs.bots')}
+          active={onBotsRoute}
+          aria-description={teammateUnread > 0 ? t('sidebar.teammateUnreadCount', { count: teammateUnread }) : undefined}
+          badge={teammateUnread > 0 ? (
+            <CountBadge count={teammateUnread} label={t('sidebar.teammateUnreadCount', { count: teammateUnread })} />
+          ) : undefined}
+          onMouseEnter={() => {
+            preloadBotChatRoute('home');
+            preloadBotChatRoute('local');
+            preloadBotChatRoute('group');
+          }}
+          onFocus={() => {
+            preloadBotChatRoute('home');
+            preloadBotChatRoute('local');
+            preloadBotChatRoute('group');
+          }}
+          onClick={() => navigateToView('bots')}
+        />
+      )}
 
       <div className="my-1.5 h-px w-[22px] shrink-0 bg-sidebar-border" aria-hidden />
 
