@@ -62,6 +62,7 @@ function makeFilter(overrides: Partial<UseSidebarFilterReturn> = {}): UseSidebar
     hideTaskCreated: false,
     setHideTaskCreated: vi.fn(),
     creatorOptions: [],
+    creatorsEnabled: true,
     toggleCreator: vi.fn(),
     setCreatorsAll: vi.fn(),
     setCreatorsNone: vi.fn(),
@@ -430,6 +431,13 @@ describe('sidebar display settings menu', () => {
     fireEvent.click(within(group).getByRole('menuitemcheckbox', { name: /^worktree/ }));
     expect(setGroupBy).toHaveBeenLastCalledWith('worktree');
   });
+});
+
+it('hides the creator filter on the Windows personal build', async () => {
+  const filter = makeFilter({ creators: ['[null,"a"]'], creatorsEnabled: false });
+  render(<Preview filter={filter} />);
+  await openSubmenu(/^筛选/);
+  expect(screen.queryByRole('menuitem', { name: /^伙伴/ })).toBeNull();
 });
 
 it('keeps the creator submenu open for multiple selections and exposes an all reset', async () => {

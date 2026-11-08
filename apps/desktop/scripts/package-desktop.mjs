@@ -166,8 +166,10 @@ function runForgeMake({
     NODE_ENV: 'production',
     CINDY_REMOTE_DAEMON_RELEASE_DIR: release,
     ...desktopClientBuildEnv({ allowEnvOverride: false, authRegion: region }),
+    // Personal Windows has no official private log-upload config; explicit Personal builds may omit it.
+    // allowMissing only relaxes a missing file; malformed content still fails.
     ...(ciArtifact ? { [LOG_UPLOAD_TARGET_ENV]: '' } :
-      desktopLogUploadBuildEnv({ authRegion: region, allowMissing: versionless })),
+      desktopLogUploadBuildEnv({ authRegion: region, allowMissing: versionless || (platform === 'win32' && process.env.CINDY_PERSONAL_BUILD === '1') })),
     CINDY_AUTH_REGION: region,
     APP_VERSION: version,
     CINDY_WEBAUTHN_APPLE_TEAM_ID: webAuthnAppleTeamId ?? '',

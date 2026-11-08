@@ -4,14 +4,24 @@ import { useRevokedDevices } from '@/device-link/revokedDevicesStore';
 import type { RemoteResourceLink } from '@cindy/device-link';
 import type { RemoteResourceHostTarget } from '@/device-link/remoteResources';
 import { useRemoteResourceList } from './useRemoteResourceList';
+import { Platform } from 'react-native';
+import { isCompanionsEnabled } from '@/config/personalProfile';
 
 const NO_TARGETS: RemoteResourceHostTarget[] = [];
 
 export function useBotGroupRoster(targets: readonly RemoteResourceHostTarget[], enabled: boolean) {
-  const server = useChatServerRoster(enabled);
+  const active = enabled && isCompanionsEnabled(Platform.OS);
+  const server = useChatServerRoster(active);
   const revoked = useRevokedDevices();
   const hosts = targets.length ? targets : NO_TARGETS;
-  const list = useRemoteResourceList(BOT_GROUP_REMOTE_COLLECTION_ID, hosts, enabled && hosts.length > 0);
+    items: active ? [...serverRows, ...legacy] : [],
+    loading: active && (server.loading || (hosts.length > 0 && list.loading)),
+    refreshing: active && (server.refreshing || list.refreshing),
+    error: active ? server.error ?? (hosts.length ? list.error : null) : null,
+    /** Server membership discovery needs no supporting computer. */
+    supported: active,
+    isOnline: (host: RemoteResourceHostTarget) => active && (!host.deviceId || (!revoked.has(host.deviceId) && list.isOnline(host))),
+    refresh: async () => { if (active) await Promise.all([server.refresh(), ...(hosts.length ? [list.refresh()] : [])]); },
   const seen = new Set(server.serverIds);
   const serverIds = new Set(server.items.map(row => row.item.ref.id));
   const assistantLinks = new Map<string, Map<string, RemoteResourceLink>>();
@@ -38,12 +48,6 @@ export function useBotGroupRoster(targets: readonly RemoteResourceHostTarget[], 
     return links?.size ? { ...row, item: { ...row.item, links: [...row.item.links, ...links.values()] } } : row;
   });
   return {
-    items: [...serverRows, ...legacy],
-    loading: server.loading || (hosts.length > 0 && list.loading),
-    refreshing: server.refreshing || list.refreshing,
-    error: server.error ?? (hosts.length ? list.error : null),
-    supported: true,
-    isOnline: (host: RemoteResourceHostTarget) => !host.deviceId || (!revoked.has(host.deviceId) && list.isOnline(host)),
-    refresh: async () => { await Promise.all([server.refresh(), ...(hosts.length ? [list.refresh()] : [])]); },
+  const list = useRemoteResourceList(BOT_GROUP_REMOTE_COLLECTION_ID, hosts, active && hosts.length > 0);
   };
 }

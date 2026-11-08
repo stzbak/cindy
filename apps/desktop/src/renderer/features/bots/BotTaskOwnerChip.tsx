@@ -11,15 +11,17 @@ import { isLiveBlackCatAvatar } from './botAvatarIdentity';
 import { useSessionDelegatingBot } from './botFollowScopes';
 import { ensureBotProfilesLoaded } from './botStore';
 import { CindyCatPawMark } from './CindyCatPawMark';
+import { isCompanionsEnabled } from '../../../shared/personalProfile';
 
 export function BotTaskOwnerChip({ session }: { session: Session }) {
+  const companionsEnabled = isCompanionsEnabled(window.electronAPI?.platform ?? '');
   const { t } = useTranslation();
   const navigate = useNavigate();
   useEffect(() => {
-    void ensureBotProfilesLoaded().catch(() => {});
-  }, []);
+    if (companionsEnabled) void ensureBotProfilesLoaded().catch(() => {});
+  }, [companionsEnabled]);
   const bot = useSessionDelegatingBot(session);
-  if (!bot) return null;
+  if (!companionsEnabled || !bot) return null;
   const showPawMark = isLiveBlackCatAvatar(bot.avatar);
   const origin = session.createdBySession;
   const sourceTarget = parseSourceSessionTarget(origin?.sessionId);
@@ -50,7 +52,7 @@ export function BotTaskOwnerChip({ session }: { session: Session }) {
   return (
     <button
       type="button"
-      onClick={handleOpen}
+      onClick={() => navigate(`/bots/${encodeURIComponent(bot.id)}`)}
       aria-label={t('bots.session.backToBot', { name: bot.name })}
       title={t('bots.session.backToBot', { name: bot.name })}
       className="ml-1.5 inline-flex h-6 min-w-0 max-w-[200px] shrink items-center gap-1.5 rounded-full px-2 text-12 text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"

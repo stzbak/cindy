@@ -764,9 +764,11 @@ describe('voice input global shortcut registration', () => {
   it.each([
     ['F16', 'F16', false],
     ['Space', 'Ctrl+Shift+Space', true],
-  ] as const)('routes Windows %s through the native listener', async (code, accelerator, modified) => {
+  ] as const)('routes Windows %s through the native listener without prewarming ASR or the overlay', async (code, accelerator, modified) => {
     setPlatform('win32');
-    const { registerGlobalVoiceInputIpc } = await import('../global.js');
+    const { prewarmVoiceInputProvider } = await import('../index.js');
+    vi.mocked(prewarmVoiceInputProvider).mockClear();
+    const { registerGlobalVoiceInputIpc, prewarmGlobalVoiceInputOverlay } = await import('../global.js');
     registerGlobalVoiceInputIpc(mocks.ipcDeps);
     const setShortcut = mocks.handlers.get('voice-input:global-shortcut:set');
     const shortcut: VoiceInputShortcut = {
@@ -781,6 +783,10 @@ describe('voice input global shortcut registration', () => {
 
     expect(mocks.windowsSetShortcut).toHaveBeenCalledWith(shortcut);
     expect(mocks.registeredShortcuts.has(accelerator)).toBe(true);
+    expect(prewarmVoiceInputProvider).not.toHaveBeenCalled();
+    // Explicit prewarm is also inert; no delayed overlay is scheduled.
+    prewarmGlobalVoiceInputOverlay();
+    expect(setTimeout).not.toHaveBeenCalledWith(expect.any(Function), 1500);
 
     mocks.registeredShortcuts.get(accelerator)?.();
     expect(mocks.focusedWindow.webContents.send).not.toHaveBeenCalled();

@@ -20,6 +20,7 @@ import { createLogger } from './logger';
 import { isLocalPrivacyScreenActive } from './remote-desktop/privacyScreenPresence';
 import { getDesktopNotificationsEnabled, setDesktopNotificationsEnabled } from './desktopNotificationPreference';
 import { dismissLocalDesktopNotification, showLocalDesktopNotification } from './localDesktopNotification';
+import { isCompanionsEnabled } from '../shared/personalProfile.js';
 import {
   getNotificationImageLabel,
   getSessionExternalNotificationText,
@@ -51,6 +52,7 @@ export function showSettingsNotification(title: string, body: string, openSettin
 }
 
 export async function showDesktopChatMessage(payload: ChatMessageNotification, current: () => boolean): Promise<void> {
+  if (!isCompanionsEnabled(process.platform)) return;
   const visible = () => {
     if (payload.threadRootId) return false;
     const window = getDeepLinkMainWindow();
@@ -576,6 +578,10 @@ export function initNotificationService(deps: NotificationServiceDeps): void {
           }
         }
         if (!isDataOwnerBroadcastScopeCurrent(ownerScope) || interactionDelivery?.active === false) {
+          releasePending();
+          return;
+        }
+        if (!isCompanionsEnabled(process.platform) && (preview?.teammateBotId || teammateBotId)) {
           releasePending();
           return;
         }

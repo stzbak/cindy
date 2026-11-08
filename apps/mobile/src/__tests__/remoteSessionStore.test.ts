@@ -1,6 +1,8 @@
 import { clearComposerDraft, saveComposerDraft } from '@/session/composerDraftStore';
 import { focusRecoverySession } from '@/device-link/foregroundRecovery';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 import { MAKER_EVENT_BATCH_CHANNEL, SESSION_SYNC_CHANNEL } from '@cindy/device-link';
 import { clampLiveRowCreatedAt, listMessagesWithPayloadRetry } from '@/session/messagePaging';
 import { syncSessionMessageWindow } from '@/session/sessionMessageWindowSync';

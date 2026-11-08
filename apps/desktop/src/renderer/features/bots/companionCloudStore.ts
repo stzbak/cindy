@@ -1,5 +1,6 @@
 import { extractIpcError } from '../../../shared/ipcError';
 import { useEffect, useSyncExternalStore } from 'react';
+import { isCompanionsEnabled } from '../../../shared/personalProfile';
 
 import {
   getDataOwnerGeneration,
@@ -21,6 +22,7 @@ let flight: { owner: typeof owner; promise: Promise<void>; refreshAgain: boolean
 let users = 0;
 let unsubscribePush: (() => void) | null = null;
 const listeners = new Set<() => void>();
+const companionsEnabled = () => isCompanionsEnabled(window.electronAPI?.platform ?? '');
 
 export function companionCloudApi(): MakerApi | null {
   if (typeof window === 'undefined') return null;
@@ -72,6 +74,10 @@ function ensureOwner(): void {
 }
 
 export function refreshCompanionCloudSettled(): Promise<void> {
+  if (!companionsEnabled()) {
+    apply(EMPTY_COMPANION_CLOUD_SNAPSHOT);
+    return Promise.resolve();
+  }
   ensureOwner();
   const api = companionCloudApi();
   if (!api) return Promise.resolve();
@@ -127,12 +133,14 @@ function subscribe(listener: () => void): () => void {
 }
 
 function read(): CompanionCloudSnapshot {
+  if (!companionsEnabled()) return EMPTY_COMPANION_CLOUD_SNAPSHOT;
   ensureOwner();
   return snapshot;
 }
 
 export function useCompanionCloud(): CompanionCloudSnapshot {
-  useEffect(() => start(), []);
+  const enabled = companionsEnabled();
+  useEffect(() => enabled ? start() : undefined, [enabled]);
   return useSyncExternalStore(subscribe, read, read);
 }
 

@@ -10,6 +10,9 @@ import { isBetaChannelEnabled } from './updateChannelStore';
 import { compareAppUpdateVersions, parseAppUpdateVersion } from './updateVersionPolicy';
 import { isRunningUnderArm64Translation } from './arm64Translation';
 
+import { isPersonalAppUpdateEnabled } from '../shared/personalProfile';
+import { fetchPersonalWindowsAppManifest } from './personalAppUpdate';
+
 const log = createLogger('manifestService');
 
 export interface PlatformAsset {
@@ -19,6 +22,7 @@ export interface PlatformAsset {
 }
 
 export interface AppManifest {
+  personalBuildNumber?: number;
   version: string;
   releaseNotes?: string;
   hotfix?: PlatformAsset;
@@ -153,6 +157,7 @@ async function requestManifest(
   const channelSuffix = channel === 'release' ? '' : `-${channel}`;
   const url = `${getBaseUrl()}/manifest-${platformKey}${channelSuffix}.json?t=${Date.now()}`;
   const epochAtStart = manifestEpoch;
+  const deadline = Date.now() + (timeoutMs ?? REQUEST_TIMEOUT_MS);
   log.info('Fetching (%s channel): %s', channel, url);
 
   return new Promise<Manifest | null>((resolve) => {
@@ -202,10 +207,22 @@ async function requestManifest(
           }
           body += chunk.toString();
         });
-        response.on('end', () => {
+        response.on('end', async () => {
           if (settled) return;
           try {
             const json = JSON.parse(body) as Manifest;
+            if (isPersonalAppUpdateEnabled(process.platform)) {
+              // The official response is complete. Let the Personal request own
+              // the remaining deadline so its failure cannot discard engine metadata.
+              clearTimeout(timeout);
+              json.app = { version: '' }; // invalid app identity prevents official fallback
+              try {
+                json.app = await fetchPersonalWindowsAppManifest(Math.max(1, deadline - Date.now()), signal, (url, options) => net.fetch(url, options));
+              } catch {
+                log.warn('Personal app feed unavailable; retaining official engine metadata only');
+              }
+              if (settled) return;
+            }
             if (epochAtStart !== manifestEpoch || currentUpdateChannel() !== channel) {
               log.info('manifest channel changed during fetch — discarding stale response');
               finish(null);
