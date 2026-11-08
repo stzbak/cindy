@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import type { ChatActor, ChatSetHomeResult } from './chatServerClient';
 import { useChatClient } from './useChatServer';
@@ -9,6 +9,7 @@ import { cacheCloudHome, patchCachedCloudHome, peekCachedCloudHome, readCachedCl
   subscribeRemoteResourceCache } from '@/device-link/remoteResourceCache';
 import { mobileDebugLog } from '@/debug/mobileDebugLog';
 import { forgetCloudConversation } from './cloudConversationCache';
+import { isCompanionsEnabled } from '@/config/personalProfile';
 
 const NO_ACTORS: ChatActor[] = [];
 const NO_CINDY_IDS: string[] = [];
@@ -16,6 +17,7 @@ const NO_NAMES: ReadonlyMap<string, string> = new Map();
 const NO_RETIRED: ReadonlySet<string> = new Set();
 
 export function useCloudCompanionHome(enabled: boolean) {
+  const active = enabled && isCompanionsEnabled(Platform.OS);
   const api = useChatClient();
   const { readDeviceList } = useDeviceLinkActions();
   const getSnapshot = useCallback(() => peekCachedCloudHome(api.userId, api.realm), [api.userId, api.realm]);
@@ -33,7 +35,7 @@ export function useCloudCompanionHome(enabled: boolean) {
   const generation = useRef(0);
   useEffect(() => { if (api.enabled) void readCachedCloudHome(api.userId, api.realm); }, [api]);
   const refresh = useCallback(async () => {
-    if (!enabled || !api.enabled) return;
+    if (!active || !api.enabled) return;
     const run = ++generation.current;
     const current = () => run === generation.current && api.current();
     try {
@@ -84,9 +86,9 @@ export function useCloudCompanionHome(enabled: boolean) {
       mobileDebugLog('warn', 'recovery', 'companion-roster-refresh', { source: 'cloud', code, status: (error as { status?: number })?.status });
       setFailure({ owner: api.owner, error: code });
     }
-  }, [api, enabled, readDeviceList]);
+  }, [active, api, readDeviceList]);
   useFocusEffect(useCallback(() => {
-    if (!enabled || !api.enabled) return;
+    if (!active || !api.enabled) return;
     void refresh();
     const unsubscribe = api.subscribeActorsChanged(() => { void refresh(); });
     const foreground = AppState.addEventListener('change', value => { if (value === 'active') void refresh(); });
@@ -117,6 +119,7 @@ export function useCloudCompanionHome(enabled: boolean) {
     }
     void refresh();
   }, [api, refresh]);
-  return { supported: cached?.supported === true, actors, retiredBotIds,
-    cindyIds: cached?.cindyIds ?? NO_CINDY_IDS, deviceNames, error: failure?.owner === api.owner ? failure.error : null, refresh, setHome, readHome, deleteCompanion };
+  return { supported: active && cached?.supported === true, actors: active ? cached?.actors ?? NO_ACTORS : NO_ACTORS,
+    cindyIds: active ? cached?.cindyIds ?? NO_CINDY_IDS : NO_CINDY_IDS, deviceNames: active ? deviceNames : NO_NAMES,
+    error: active && failure?.owner === api.owner ? failure.error : null, refresh, setHome, readHome, deleteCompanion };
 }

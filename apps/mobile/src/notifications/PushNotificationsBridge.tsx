@@ -4,7 +4,7 @@ import { homeNavigationOwner } from '@/session/useHomeMode';
 import { NotificationReconciliationBridge } from './NotificationReconciliationBridge';
 import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/auth/AuthContext';
 import { useSelfHostedRelay } from '@/device-link/selfHostedRelay';
@@ -13,6 +13,7 @@ import { mobileAgentNetPushScope, mobileAgentNetPushSelected, subscribeMobileAge
 import Notifications from './nativeNotifications';
 import { ChatBackgroundBridge } from './ChatBackgroundBridge';
 import { isNotificationRouteVisible } from './notificationBadge';
+import { isCompanionsEnabled } from '@/config/personalProfile';
 import { notificationRecoveryRoute, parseNotificationResponseDeepLink } from './pushRegistrationModel';
 import { handleNotificationActionResponse } from './notificationActionRunner';
 import {
@@ -59,6 +60,7 @@ export function PushNotificationsBridge() {
   apiFetchRef.current = auth.apiFetch;
   const selfHostedRelay = useSelfHostedRelay();
   const agentNetPreferences = useMobileAgentNetPreferences();
+  const companionsEnabled = isCompanionsEnabled(Platform.OS);
 
   useEffect(() => {
     if (!isPushSupported()) return;
@@ -186,7 +188,7 @@ export function PushNotificationsBridge() {
     const consumeResponse = (response: NotificationResponse): void => {
       resolveResumeSource('push', true);
       if (handleNotificationActionResponse(response)) return;
-      const deepLink = parseNotificationResponseDeepLink(response);
+      const deepLink = parseNotificationResponseDeepLink(response, companionsEnabled);
       if (!deepLink) return;
       const identifier = response.notification.request.identifier;
       const dedupeKey = identifier ? `id:${identifier}` : `deepLink:${deepLink}`;
@@ -219,7 +221,7 @@ export function PushNotificationsBridge() {
       sub.remove();
       appStateSub.remove();
     };
-  }, [flushPendingDeepLink]);
+  }, [companionsEnabled, flushPendingDeepLink]);
 
   useEffect(() => {
     flushPendingDeepLink();

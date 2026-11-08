@@ -25,6 +25,12 @@ export interface BundleUpdateEvaluation {
 export interface EvaluateBundleUpdateInput {
   currentRuntimeVersion: string | null | undefined;
   currentVersion: string | null | undefined;
+  /**
+   * 当前原生 buildNumber。仅 Personal Android 的独立整包通道传入；传入后
+   * buildNumber 必须严格递增，即使 runtimeVersion 未变化也提示安装新 APK。
+   */
+  currentBuildNumber?: string | number | null;
+  /** `/latest` 返回体(已解析)。无效/缺字段视为无更新。 */
   latest: unknown;
 }
 
@@ -76,6 +82,14 @@ export function parseLatestRelease(value: unknown): LatestReleaseRecord | null {
   return record;
 }
 
+/** 比较已校验的点分纯数字版本:a<b → -1,a==b → 0,a>b → 1,缺失段按 0 处理。 */
+function positiveBuildNumber(value: unknown): number | null {
+  const text = String(value ?? '').trim();
+  if (!/^[1-9]\d*$/.test(text)) return null;
+  const number = Number(text);
+  return Number.isSafeInteger(number) ? number : null;
+}
+
 export function compareVersions(a: string, b: string): number {
   const pa = String(a).split('.').map((x) => Number(x));
   const pb = String(b).split('.').map((x) => Number(x));
@@ -91,17 +105,27 @@ export function compareVersions(a: string, b: string): number {
 export function evaluateBundleUpdate({
   currentRuntimeVersion,
   currentVersion,
+  currentBuildNumber,
   latest,
 }: EvaluateBundleUpdateInput): BundleUpdateEvaluation {
   const record = parseLatestRelease(latest);
   if (!record) return NO_UPDATE;
 
-  const current = String(currentRuntimeVersion ?? '').trim();
-  if (!current) return NO_UPDATE;
-
   const currentAppVersion = String(currentVersion ?? '').trim();
   if (!isSupportedBundleVersion(currentAppVersion)) return NO_UPDATE;
-  if (compareVersions(record.version, currentAppVersion) <= 0) return NO_UPDATE;
+  if ((currentBuildNumber === undefined || currentBuildNumber === null)
+      && compareVersions(record.version, currentAppVersion) <= 0) return NO_UPDATE;
+
+  const usesBuildNumber = currentBuildNumber !== undefined && currentBuildNumber !== null;
+  const currentBuild = usesBuildNumber ? positiveBuildNumber(currentBuildNumber) : null;
+  const latestBuild = usesBuildNumber ? positiveBuildNumber(record.buildNumber) : null;
+  if (usesBuildNumber && (!currentBuild || !latestBuild || latestBuild <= currentBuild)) {
+    return NO_UPDATE;
+  }
+  const buildNumberAdvanced = usesBuildNumber && latestBuild !== null && currentBuild !== null;
+
+  const current = String(currentRuntimeVersion ?? '').trim();
+  if (!current && !buildNumberAdvanced) return NO_UPDATE;
 
   const forced = Boolean(
     record.minVersion &&
@@ -109,7 +133,7 @@ export function evaluateBundleUpdate({
     compareVersions(record.version, record.minVersion) >= 0,
   );
 
-  if (!forced && record.runtimeVersion === current) return NO_UPDATE;
+  if (!forced && record.runtimeVersion === current && !buildNumberAdvanced) return NO_UPDATE;
 
   return {
     needsUpdate: true,
