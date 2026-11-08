@@ -6,6 +6,7 @@ import { AuthorizationBrowser, launchAuthorizationBrowser } from '../instance-ru
 import { HookAuthorizationWindows } from '../instance-runtime/hook-authorization-windows.js';
 import { onQuit } from '../lifecycle.js';
 import { registerGroupImageReader, fetchOfficialGroupImage } from './groupImageBridge.js';
+import { isImBotsEnabled } from '../../shared/personalProfile.js';
 /**
  * hook-control/ipc.ts
  * ---------------------------------------------------------------------------
@@ -1101,6 +1102,8 @@ export function registerHookControlIpc(): void {
   setOfficialTelegramRemoteStatus(() => manager && hookControlAvailable()
     ? projectOfficialTelegramStatus(manager.snapshot().telegram) : undefined);
   configureCloudHookManagement(() => { requireHookControl(); return ensureInstances().manager; });
+  // Personal 客户端在 Windows 上隐藏 IM bot 与官方 Hook 设置，不注册对应 IPC。
+  if (!isImBotsEnabled(process.platform)) return;
   registerTrustedHookControlHandler(HOOK_CONTROL_INVOKE.GET, async () => {
     if (!hookControlAvailable()) {
       const { workspaces } = await readPluginImProjectCatalog();
@@ -1639,6 +1642,7 @@ export function readXCompanionAssignment(): { botId: string; enabled: boolean } 
 
 /** Called after the current account DB is ready; app:ready-for-bot may retry it. */
 export function startHookControlAccount(): void {
+  if (!isImBotsEnabled(process.platform)) return;
   if (!hookControlAvailable()) return;
   // 群窗口生命周期入口在 manager.activateAccount 内执行并纳入账号级
   // pendingAccountOps；当前永久保留模式下该入口是兼容 no-op。

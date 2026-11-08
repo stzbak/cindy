@@ -167,6 +167,8 @@ export interface UseSidebarFilterReturn {
   /** Status 维度（默认 'active'）。 */
   status: FilterStatus;
   creators: FilterCreators;
+  /** Personal Windows hides the companion creator filter; it then stays at 'all'. */
+  creatorsEnabled: boolean;
   hideAutomations: boolean;
   setHideAutomations: (hide: boolean) => void;
   hideIm?: boolean;
@@ -355,6 +357,7 @@ export function useSidebarFilter(
   hiddenProjectKeys: ReadonlySet<string>,
   initialSnapshot: SidebarSettingsSnapshot,
   creatorOptions: readonly TaskBotIdentity[] = [],
+  creatorsEnabled = true,
   pluginSourceControls?: ReturnType<typeof useSidebarPluginSources>,
 ): UseSidebarFilterReturn & {
   /** Saved inbox scope, even while the regular task list is shown. */
@@ -396,13 +399,17 @@ export function useSidebarFilter(
     mode, scope => loadCreators(ownerId, scope),
     scope => ownerId ? sidebarOwnerStorageKey(sidebarModeKey(CREATORS_KEY, scope), ownerId) : null,
   );
-  const creators = useMemo(() => normalizeTaskCreators(storedCreators, creatorOptions), [storedCreators, creatorOptions]);
+  const creators = useMemo(
+    () => creatorsEnabled ? normalizeTaskCreators(storedCreators, creatorOptions) : 'all',
+    [creatorsEnabled, storedCreators, creatorOptions],
+  );
   useEffect(() => {
     if (creators === storedCreators) return;
     setCreators(creators);
     persistCreators(creators, ownerId, mode);
   }, [creators, storedCreators, ownerId, mode, setCreators]);
   const toggleCreator = useStableCallback((key: string) => {
+    if (!creatorsEnabled) return;
     setCreators(previous => {
       const next = nextCreatorsAfterToggle(normalizeTaskCreators(previous, creatorOptions), key);
       persistCreators(next, ownerId, mode);
@@ -410,10 +417,12 @@ export function useSidebarFilter(
     });
   });
   const setCreatorsNone = useStableCallback(() => {
+    if (!creatorsEnabled) return;
     setCreators('none');
     persistCreators('none', ownerId, mode);
   });
   const setCreatorsAll = useStableCallback(() => {
+    if (!creatorsEnabled) return;
     setCreators('all');
     persistCreators('all', ownerId, mode);
   });
@@ -841,14 +850,14 @@ export function useSidebarFilter(
     return {
       projects: visibleProjects,
       projectsAsSet: visibleProjects === 'all' ? null : new Set(visibleProjects),
-      creators: normalizeTaskCreators(inboxStoredCreators, creatorOptions),
+      creators: creatorsEnabled ? normalizeTaskCreators(inboxStoredCreators, creatorOptions) : 'all',
       vendor: inboxVendor,
       lastActivity: inboxLastActivity,
       hideAutomations: inboxHideAutomations,
       hideIm: inboxHideIm,
       hideTaskCreated: inboxHideTaskCreated,
     };
-  }, [inboxProjects, hiddenProjectKeys, inboxStoredCreators, creatorOptions, inboxVendor, inboxLastActivity, inboxHideAutomations, inboxHideIm, inboxHideTaskCreated]);
+  }, [inboxProjects, hiddenProjectKeys, inboxStoredCreators, creatorsEnabled, creatorOptions, inboxVendor, inboxLastActivity, inboxHideAutomations, inboxHideIm, inboxHideTaskCreated]);
 
   return {
     inbox,
@@ -859,6 +868,7 @@ export function useSidebarFilter(
     hideTaskCreated,
     setHideTaskCreated,
     creators,
+    creatorsEnabled,
     creatorOptions,
     pluginSources,
     setPluginSources,

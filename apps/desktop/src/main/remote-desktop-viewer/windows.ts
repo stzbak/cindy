@@ -147,8 +147,10 @@ export class RemoteDesktopViewerWindows {
     private readonly isRelayHost: (sender: WebContents) => boolean = isOpenSender,
     private readonly inactiveBoundIdleMs = DEFAULT_INACTIVE_BOUND_VIEWER_IDLE_MS,
     private readonly enableSpareReplenish = true,
+    private readonly prewarmEnabled = true,
   ) {}
   prewarm(): void {
+    if (!this.prewarmEnabled) return;
     // Remote desktop needs a Cindy account, so local and signed-out profiles
     // never keep a spare shell. A persisted cloud intent still prewarms while
     // auth is verifying at startup; a later sign-in opens the first viewer cold.

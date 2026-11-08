@@ -42,6 +42,7 @@ import { getInputHandoffNoticeOwnership } from './im/shared/inputHandoffChannelN
 import { createLogger } from './logger';
 import { isLocalPrivacyScreenActive } from './remote-desktop/privacyScreenPresence';
 import { dismissLocalDesktopNotification, showLocalDesktopNotification } from './localDesktopNotification';
+import { isCompanionsEnabled } from '../shared/personalProfile.js';
 import {
   getNotificationImageLabel,
   getSessionExternalNotificationText,
@@ -76,6 +77,7 @@ export function showPrivacyScreenNotification(title: string, body: string, openS
 
 /** Chat uses the same system permission and global desktop preference as task notifications. */
 export async function showDesktopChatMessage(payload: ChatMessageNotification, current: () => boolean): Promise<void> {
+  if (!isCompanionsEnabled(process.platform)) return;
   const visible = () => {
     // A group URL cannot tell which side-panel thread is being read. Thread
     // notifications rely on the consumer's authoritative read-receipt check.
@@ -762,6 +764,10 @@ export function initNotificationService(deps: NotificationServiceDeps): void {
           }
         }
         if (!isDataOwnerBroadcastScopeCurrent(ownerScope) || interactionDelivery?.active === false) {
+          releasePending();
+          return;
+        }
+        if (!isCompanionsEnabled(process.platform) && (preview?.teammateBotId || teammateBotId)) {
           releasePending();
           return;
         }

@@ -109,6 +109,7 @@ import { onBotRemoteResourceChanged, scheduleBotRemoteResourceChangedForFollowed
 import { onBotReadStateChanged } from './botReadStateStore.js';
 import { assertBotTaskCoordination } from './botTaskCoordination.js';
 import type { BotTaskCoordination } from '../../shared/botTaskCoordination.js';
+import { isCompanionsEnabled } from '../../shared/personalProfile.js';
 import { openSession, setSessionOpeningModelAdmission } from '../localDb/sessionOpening.js';
 import type { OrcaMcpDeps } from '@cindy/mcps';
 import { createUserSession } from '../localDb/ipc/createUserSession.js';
@@ -16739,6 +16740,12 @@ export function registerMakerIpc(maker: Maker, options: RegisterMakerIpcOptions)
       ),
   });
   botGroupChatServiceHolder?.dispose();
+  botGroupChatServiceHolder = null;
+  unsubscribeCompanionCloudBroadcast?.();
+  unsubscribeCompanionCloudBroadcast = null;
+  let restartBotCanonicalRuntime: (sessionId: string, assertOwnerCurrent: () => void) => Promise<void> =
+    async () => { throw new Error('COMPANION_RUNTIME_DISABLED'); };
+  if (isCompanionsEnabled(process.platform)) {
   // Messages and attachments stay with the group. Workspaces belong to the selected project.
   const botGroupAttachments = createBotGroupAttachmentStore({ ownerRoot: () => ownerScopedUserDataPath(), log });
   const isLegacyGroupFolder = (groupId: string, dir: string) =>
@@ -16780,7 +16787,7 @@ export function registerMakerIpc(maker: Maker, options: RegisterMakerIpcOptions)
     trashItem: (fullPath) => shell.trashItem(fullPath),
   });
   // The companion "restart": durable handoff from DB history, no replay of any input.
-  async function restartBotCanonicalRuntime(sessionId: string, assertOwnerCurrent: () => void): Promise<void> {
+  restartBotCanonicalRuntime = async (sessionId, assertOwnerCurrent) => {
     const recovery = contextOverflowRolloverHolder;
     if (!recovery) throwIpcError('PRECONDITION_FAILED', 'Bot recovery is not ready');
     await restartBotRuntime(sessionId, assertOwnerCurrent, {
@@ -16803,7 +16810,7 @@ export function registerMakerIpc(maker: Maker, options: RegisterMakerIpcOptions)
       },
       onClosed: (id) => agentInputCoordinatorHolder?.onSessionClosed(id),
     });
-  }
+  };
   // 「消息平台」页的隐藏任务「重新开始」: 主任务与 IM 专线共用伙伴这一条显式重启。
   configureBotImLaneRuntime({
     isTurnRunning: (sessionId) => !!maker.getSession(sessionId)?.isTurnRunning?.(),
@@ -17159,7 +17166,6 @@ export function registerMakerIpc(maker: Maker, options: RegisterMakerIpcOptions)
     log,
   };
   botGroupChatServiceHolder = withBotGroupUiMock(withChatServer(createBotGroupChatService(botGroupChatDeps), botGroupChatDeps), botGroupChatDeps);
-  unsubscribeCompanionCloudBroadcast?.();
   unsubscribeCompanionCloudBroadcast = companionHomes.onChange((snapshot) => {
     const scope = captureDataOwnerBroadcastScope();
     void companionCloudView(snapshot, listCompanionDevices, companionArrivalNotices).then((view) => {
@@ -17168,6 +17174,7 @@ export function registerMakerIpc(maker: Maker, options: RegisterMakerIpcOptions)
       broadcastToAllWindows(MAKER_PUSH.COMPANION_CLOUD_CHANGED, view, scope);
     });
   });
+  }
   // Phones reach groups through the Remote Resource protocol (bot-group-chat.md §8).
   registerBotGroupRemoteResourceProvider(() => botGroupChatServiceHolder);
   // Archive / restore changes the open tasks a teammate's roster row links as followed.

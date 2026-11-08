@@ -14,13 +14,14 @@ const mock = vi.hoisted(() => ({
   prevent: false, onRemove: undefined as ((event: { data: { action: object }; repeat: () => void }) => void) | undefined,
   acknowledge: vi.fn(), readDevices: vi.fn(), invoke: vi.fn(async () => [] as any[]),
   readPreferences: vi.fn(async () => ({ device: mock.preferredDevice })),
+  platform: 'ios',
   openLink: vi.fn(async () => undefined), owner: { generation: 1 },
   revoked: new Set<string>(),
   roster: { items: [] as any[], groupTargets: [] as any[], loading: false, error: null, refresh: vi.fn() },
   groups: { items: [] as any[], loading: false, error: null, supported: true, isOnline: (_host: any) => true, refresh: vi.fn() },
 }));
 vi.mock('react-native', () => ({
-  Platform: { OS: 'ios' }, StyleSheet: { create: (x: unknown) => x, hairlineWidth: 1 },
+  Platform: { get OS() { return mock.platform; } }, StyleSheet: { create: (x: unknown) => x, hairlineWidth: 1 },
   View: ({ children, testID }: any) => el('div', { 'data-testid': testID }, children),
   ScrollView: ({ children }: any) => el('div', null, children),
   Image: ({ accessibilityLabel }: any) => el('img', { alt: accessibilityLabel }),
@@ -156,6 +157,7 @@ beforeEach(() => {
   mock.acknowledge.mockReset();
   stageIncomingShareBatch([{ value: 'https://example.invalid/shared', shareType: 'url' } as any], mock.acknowledge, 'share-1');
   mock.prevent = false; mock.onRemove = undefined;
+  mock.platform = 'ios';
   container = document.createElement('div'); root = createRoot(container);
 });
 
@@ -166,7 +168,12 @@ const desktop = (deviceId: string, extra = {}) => ({
   lastSeenAt: null, online: true, platform: 'darwin', remoteControlEnabled: true, ...extra,
 });
 
-it('hands the new-task screen eligible computers instead of an empty route and renders no text inputs', async () => {
+// Integration regression: system share -> picker -> new task used to omit all
+// device route params. The real new-task parser then had no selectable computer,
+// leaving its selector and send action disabled. Exercise the production click
+// and destination parser; native widgets/transport are the only UI boundaries.
+it.each(['ios', 'android'])('hands the %s new-task screen eligible computers instead of an empty route', async platform => {
+  mock.platform = platform;
   mock.readDevices.mockResolvedValue({
     devices: [
       desktop('first'), desktop('second'),
