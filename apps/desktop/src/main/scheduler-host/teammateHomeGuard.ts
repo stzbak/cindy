@@ -2,6 +2,7 @@ import type { ScheduleRunner } from '@cindy/maker-scheduler';
 import { teammateFolderName, teammateFolderOfProjectPath } from '@cindy/maker-shared/teammate-project';
 
 import type { TeammateProjectState } from './ownTeammateProject.js';
+import { isCompanionsEnabled } from '../../shared/personalProfile.js';
 
 export type TeammateProjectHomeCheck = TeammateProjectHome | 'elsewhere' | 'inactive' | null;
 
@@ -17,14 +18,18 @@ export function isTeammateProjectElsewhere(workingDir: string | null | undefined
 
 export function withTeammateHomeGuard(runner: ScheduleRunner, demotedBotIds: () => readonly string[],
   teammateState: (workingDir: string | null | undefined) => Promise<TeammateProjectState | null> = async () => null,
-  captureProjectHome?: (workingDir: string) => Promise<TeammateProjectHomeCheck>): ScheduleRunner {
+  captureProjectHome?: (workingDir: string) => Promise<TeammateProjectHomeCheck>,
+  companionsEnabled = isCompanionsEnabled(process.platform)): ScheduleRunner {
   const skip = (resultText: string) => ({ sessionId: '', skipped: true, resultText });
   return {
     fire: async (schedule, ctx) => {
+      // Legacy backing schedules stay inert without reviving the removed V1 engine.
+      if (!companionsEnabled && schedule.source === 'bot') return skip('Skipped: Personal companion runtime is disabled');
       if (isTeammateProjectElsewhere(schedule.workingDir, demotedBotIds())) {
         return skip('Skipped: this buddy runs on another computer now');
       }
       const state = teammateFolderOfProjectPath(schedule.workingDir) ? await teammateState(schedule.workingDir) : null;
+      if (!companionsEnabled && state !== null) return skip('Skipped: Personal companion runtime is disabled');
       if (state === 'stopped') return skip('Skipped: this buddy is paused');
       if (state === 'deleted') return skip('Skipped: this buddy was deleted');
       if (captureProjectHome && schedule.source === 'project') {
