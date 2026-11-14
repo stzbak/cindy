@@ -38,7 +38,7 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 }));
 vi.mock('expo-router', () => ({ useRouter: () => ({ push: state.push }),
   usePathname: () => '/', useGlobalSearchParams: () => ({}) }));
-vi.mock('react-native', () => ({ AppState: { addEventListener: (_: string, listener: (state: string) => void) => {
+vi.mock('react-native', () => ({ Platform: { OS: 'ios' }, AppState: { addEventListener: (_: string, listener: (state: string) => void) => {
   state.foregroundListeners.add(listener); return { remove() { state.foregroundListeners.delete(listener); } };
 } } }));
 vi.mock('@/auth/AuthContext', () => ({ useAuth: () => state.auth }));
