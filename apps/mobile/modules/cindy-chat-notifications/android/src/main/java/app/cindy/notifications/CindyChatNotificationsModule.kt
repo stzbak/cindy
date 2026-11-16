@@ -52,8 +52,7 @@ class CindyChatNotificationsModule : Module() {
     OnCreate {
       ChatConnectionService.refreshRequested = { force -> sendEvent("refreshRequested", mapOf("force" to force)) }
       ChatConnectionService.onRefreshListenerAttached()
-    }
-    OnDestroy { ChatConnectionService.refreshRequested = null }
+    }    OnDestroy { ChatConnectionService.refreshRequested = null }
     AsyncFunction("setIdentity") { actor: String ->
       val context = appContext.reactContext ?: return@AsyncFunction
       ChatDelivery.identity(context, actor)
