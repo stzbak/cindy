@@ -51,6 +51,7 @@ internal class TaskNotificationConnection(private val context: Context) {
       }
       var got401 = false
       try {
+        ChatDiagnostics.setSseState("connecting")
         val query = okhttp3.HttpUrl.Builder().scheme("https").host("cursor.invalid")
           .addQueryParameter("preview", if (config.preview) "1" else "0")
         if (Build.VERSION.SDK_INT >= 36) query.addQueryParameter("liveActivity", "1")
@@ -64,11 +65,11 @@ internal class TaskNotificationConnection(private val context: Context) {
             got401 = true
             failedAuthToken = config.token
             ChatConnectionService.requestRefresh(true)
-          }
-          if (response.code in listOf(403, 404, 405, 429)) retry = 60_000
+          }          if (response.code in listOf(403, 404, 405, 429)) retry = 60_000
           check(response.isSuccessful) { "TASK_NOTIFICATION_STREAM_UNAVAILABLE" }
           failedAuthToken = null
           check(response.header("Content-Type")?.startsWith("text/event-stream") == true)
+          ChatDiagnostics.setSseState("connected")
           val source = response.body?.source() ?: return
           var id = ""; var event = ""; var data = ""
           while (current(config) && !source.exhausted()) {
@@ -81,11 +82,14 @@ internal class TaskNotificationConnection(private val context: Context) {
               line.isEmpty() -> {
                 if (!current(config)) return
                 if (event == "notification") {
+                  ChatDiagnostics.recordSseEvent()
                   val payload = JSONObject(data)
                   check(payload.optString("recipientId") == config.taskUser)
                   if (!config.preview) { payload.remove("body"); payload.remove("sender"); payload.remove("senderName") }
-                  ChatDelivery.receive(context, mapOf("tag" to payload.getString("collapseId"),
-                    "title" to payload.getString("title"), "message" to payload.optString("body"),
+                  val tag = payload.optString("collapseId").ifEmpty { payload.optString("notificationId") }
+                  val title = payload.optString("title", "Cindy").ifEmpty { "Cindy" }
+                  ChatDelivery.receive(context, mapOf("tag" to tag,
+                    "title" to title, "message" to payload.optString("body"),
                     "body" to payload.toString(), "channelId" to "chat-messages"))
                 } else if (event == "live-activity") {
                   val payload = JSONObject(data)
@@ -106,7 +110,9 @@ internal class TaskNotificationConnection(private val context: Context) {
             }
           }
         }
-      } catch (_: Exception) { }
+      } catch (error: Exception) {
+        if (current(config)) ChatDiagnostics.recordSseException(error.javaClass.simpleName.ifEmpty { "Exception" })
+      }
       if (!current(config)) return
       if (got401) continue
       try { synchronized(wake) { if (current(config)) wake.wait(retry + (Math.random() * 1000).toLong()) } } catch (_: InterruptedException) { return }
