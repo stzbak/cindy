@@ -167,6 +167,7 @@ export const router = createHashRouter([
                           ],
                         }],
                       },
+                    ],
                   },
                   {
                     path: 'issues',
