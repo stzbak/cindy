@@ -102,6 +102,9 @@ export function UpdateBanner({
   }, [confirming]);
 
   const canOpenNotice = Boolean(onOpenVersionNotice);
+  // 同版本就绪在 macOS 上代表 Rosetta 换装 Apple 芯片包，在 Personal Windows 上代表同版本新构建；
+  // 两者都没有新的更新公告可看，但只有 macOS 才能展示 Apple 芯片换装文案。
+  const isSameAppVersion = Boolean(version && version === window.electronAPI?.appVersion);
   useEffect(() => {
     const nativeBuildSwitch = version === window.electronAPI?.appVersion;
     if (status !== 'ready' || !version || !canOpenNotice || isCollapsed || nativeBuildSwitch) {
@@ -114,7 +117,7 @@ export function UpdateBanner({
       .then((notes) => { if (!cancelled) setHasNotes(notes !== null); })
       .catch(() => { if (!cancelled) setHasNotes(false); });
     return () => { cancelled = true; };
-  }, [status, version, canOpenNotice, isCollapsed, effectiveLocale, dismissed]);
+  }, [status, version, canOpenNotice, isCollapsed, effectiveLocale, dismissed, isSameAppVersion]);
 
   const handleCancelConfirm = () => {
     restoreFocusRef.current = true;
@@ -222,10 +225,15 @@ export function UpdateBanner({
     setShowLinuxInstallationDialog(open);
   };
 
-  const isNativeBuildSwitch = status === 'ready' && !!version
-    && version === window.electronAPI?.appVersion;
+  // 文字链要显示的版本 —— undefined 即不显示。ready 态之外(superseding / error)没有
+  // 可信版本号,confirming 态则刻意让位给两步确认。hasNotes 已经蕴含「ready + 该版本
+  // 公告可渲染」,这里再显式列出条件,读代码时不必回溯 effect。
+  // 版本号不变却已就绪在 macOS 上是 Rosetta 下的 Intel 包换装 Apple 芯片原生包；
+  // Personal Windows 仅递增 internal build number 时版本号同样不变，不能错显示成 Apple 芯片文案。
+  const isNativeBuildSwitch =
+    status === 'ready' && isSameAppVersion && window.electronAPI?.platform === 'darwin';
   const notesVersion =
-    status === 'ready' && !confirming && hasNotes && version && !isNativeBuildSwitch
+    status === 'ready' && !confirming && hasNotes && version && !isSameAppVersion
       ? version
       : undefined;
 
