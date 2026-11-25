@@ -3,6 +3,7 @@ import { AppState, Platform } from 'react-native';
 import { useAuth } from '@/auth/AuthContext';
 import { useDeviceLinkStatus } from '@/device-link/deviceLinkStateStore';
 import { useDeviceLinkActions } from '@/device-link/useDeviceLinkActions';
+import { isUsageWidgetsEnabled } from '@/config/personalProfile';
 import {
   clearUsageWidgetState,
   onUsageWidgetBackgroundRefresh,
@@ -32,8 +33,9 @@ export function UsageWidgetBridge() {
     }
   }, [initialized, isAuthenticated, userId]);
 
+  const widgetsEnabled = isUsageWidgetsEnabled(Platform.OS);
   useEffect(() => {
-    if (Platform.OS === 'web' || !userId || !isAuthenticated || status !== 'online') return;
+    if (!widgetsEnabled || Platform.OS === 'web' || !userId || !isAuthenticated || status !== 'online') return;
     const generation = accountGeneration;
     let active = true;
     let pending = false;
@@ -66,7 +68,7 @@ export function UsageWidgetBridge() {
   }, [isAuthenticated, accountGeneration, status, userId]);
 
   useEffect(() => {
-    if (!usageWidgetsSupported || !isAuthenticated) return;
+    if (!widgetsEnabled || !usageWidgetsSupported || !isAuthenticated) return;
     const generation = accountGeneration;
     return onUsageWidgetBackgroundRefresh(async () => {
       const id = ++refreshId.current;
