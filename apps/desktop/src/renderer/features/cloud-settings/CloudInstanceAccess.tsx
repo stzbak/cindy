@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { isForeground, onForegroundChange } from './foreground';
 import { cloudBusyRetryAfterMs } from '../../../shared/cloudSettingsErrors';
+import { isCloudBackgroundPollersEnabled } from '../../../shared/personalProfile';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   getDataOwnerGeneration,
@@ -17,7 +18,9 @@ const UNAVAILABLE_BACKOFF_MAX_MS = 5 * 60_000;
 export function CloudInstanceAccessProvider({ children }: { children: ReactNode }) {
   const { mode, isAuthenticated, isInitializing, canEnterApp, dataOwnerId, dataOwnerGeneration } =
     useAuth();
-  const available = window.electronAPI?.cloudSettings !== undefined;
+  const available =
+    isCloudBackgroundPollersEnabled(window.electronAPI?.platform ?? '') &&
+    window.electronAPI?.cloudSettings !== undefined;
   const scope =
     available && mode === 'cloud' && isAuthenticated && !isInitializing && canEnterApp && dataOwnerId
       ? JSON.stringify([dataOwnerId, dataOwnerGeneration])

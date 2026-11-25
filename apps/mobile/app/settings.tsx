@@ -36,7 +36,12 @@ import {
   simpleScrollScreenSafeAreaEdges,
   usesNativePullDownMenu,
 } from '@/platform/chrome';
-import { isPersonalAndroidUpdateFeedEnabled } from '@/config/personalProfile';
+import {
+  isGiftCardEnabled,
+  isMobileVoiceSettingsEnabled,
+  isPersonalAndroidUpdateFeedEnabled,
+  isSharedTasksEnabled,
+} from '@/config/personalProfile';
 import {
   APP_BINARY_VERSION,
   AUTH_API_BASE_URL,
@@ -403,6 +408,9 @@ export default function SettingsScreen() {
     if (split) setSelectedCategory('voice');
     else push('/settings/voice');
   }, [push, split]);
+  const voiceSettingsEnabled = isMobileVoiceSettingsEnabled(Platform.OS);
+  const sharedTasksEnabled = isSharedTasksEnabled(Platform.OS);
+  const giftCardEnabled = isGiftCardEnabled(Platform.OS);
 
   const handheldSupported = isHandheldModeSupported();
   const handheld = useHandheldSettings();
@@ -606,6 +614,7 @@ export default function SettingsScreen() {
           testID="settings.voice.group"
           title={t('settings.voice.sectionTitle')}
         >
+          {voiceSettingsEnabled ? (
           <ActionInfoRow
             accessibilityLabel={t('settings.voice.openAccessibility')}
             label={t('settings.voice.sectionTitle')}
@@ -613,6 +622,7 @@ export default function SettingsScreen() {
             testID="settings.voice.row"
             {...categoryRow('voice')}
           />
+          ) : null}
           {handheldSupported ? (
             <ActionInfoRow
               accessibilityLabel={t('settings.handheld.openAccessibility')}
@@ -697,18 +707,21 @@ export default function SettingsScreen() {
         </SettingsGroup>
 
         <SettingsGroup footer={t('giftCard.settingsFooter')} testID="settings.sharing" title={t('settings.sharing.title')}>
+          {sharedTasksEnabled ? (
           <ActionInfoRow
             accessibilityLabel={t('sharedTask.manageSharing')}
             label={t('sharedTask.title')}
             onPress={() => router.push({ pathname: '/shared-session', params: { mode: 'manage' } })}
             testID="settings.sharedTasks.row"
           />
+          ) : null}
           <ActionInfoRow
             accessibilityLabel={t('providerShare.manage.list.title')}
             label={t('providerShare.link.title')}
             onPress={() => router.push('/provider-shares')}
             testID="settings.providerShares.row"
           />
+          {giftCardEnabled ? (
           <ActionInfoRow
             accessibilityLabel={t('giftCard.action')}
             chevron={false}
@@ -716,6 +729,7 @@ export default function SettingsScreen() {
             onPress={openManualGiftCard}
             testID="settings.giftCard.redeem"
           />
+          ) : null}
         </SettingsGroup>
 
         <SettingsGroup testID="settings.version">

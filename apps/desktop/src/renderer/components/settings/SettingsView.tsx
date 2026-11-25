@@ -91,7 +91,12 @@ import { getAgentIslandEnabled, getAgentIslandLiveActivity, getAgentIslandSoundS
 import { useCloudInstanceAccess } from '@/features/cloud-settings/CloudInstanceAccess';
 import { useMenubarSetting } from '@/hooks/useMenubarSetting';
 import { hasCachedSmartRoutes } from '@/features/model-groups/modelGroupsClient';
-import { isCompanionsEnabled, isImBotsEnabled } from '../../../shared/personalProfile';
+import {
+  isCompanionsEnabled,
+  isGlobalVoiceInputEnabled,
+  isImBotsEnabled,
+  isSharedTasksEnabled,
+} from '../../../shared/personalProfile';
 
 const VoiceInputSection = lazy(() => import('./VoiceInputSection').then(module => ({ default: module.VoiceInputSection })));
 const AppearanceSection = lazy(() => import('./AppearanceSection').then(module => ({ default: module.AppearanceSection })));
@@ -169,7 +174,12 @@ function SettingsViewContent() {
   const wallpaperMotionAvailable = isSceneWallpaper(wallpaperId) ||
     (wallpaperId === 'custom' && isCustomWallpaperVideo(customWallpaperUrl));
   const voiceModelSelection = useVoiceInputModelSelection();
+  const platform = window.electronAPI?.platform ?? '';
+  const globalVoiceInputEnabled = isGlobalVoiceInputEnabled(platform);
+  const sharedTasksEnabled = isSharedTasksEnabled(platform);
   const { status: speakerFilterStatus } = useVoiceSpeakerFilterStatus(
+    globalVoiceInputEnabled &&
+    (platform === 'darwin' || platform === 'win32') &&
     Boolean(window.electronAPI?.voiceInput?.speakerFilter),
   );
   const voiceRefinementEnabled = useSyncExternalStore(subscribeVoiceSettings, getVoiceRefinementEnabled);
@@ -228,6 +238,8 @@ function SettingsViewContent() {
   const activeTab = useMemo<SettingsTab>(() => {
     const raw = rawTab;
     if (!imBotsEnabled && ['im-bot', 'feishu-bot', 'slack-bot', 'tina'].includes(raw ?? '')) return 'general';
+    if (!globalVoiceInputEnabled && raw === 'voice-input') return 'general';
+    if (!sharedTasksEnabled && raw === 'shared-tasks') return 'general';
     // legacy 别名:旧「远端机器」(remote) /「设备互联」(devices) 已并入「远程控制」(remote-control)。
     if (raw === 'remote' || raw === 'devices') return 'remote-control';
     if (raw === 'feishu-bot' || raw === 'slack-bot') return 'im-bot';
@@ -239,7 +251,7 @@ function SettingsViewContent() {
     if (isLegacyAppearanceDeepLink(raw, rawSection)) return 'appearance';
     if (isLegacyModelSettingsDeepLink(raw, rawSection)) return 'model-groups';
     return isSettingsTab(raw) ? raw : 'general';
-  }, [canAccessBilling, canAccessUsage, isMac, imBotsEnabled, rawSection, rawTab]);
+  }, [canAccessBilling, canAccessUsage, globalVoiceInputEnabled, isMac, imBotsEnabled, rawSection, rawTab, sharedTasksEnabled]);
   const previousTabRef = useRef(activeTab);
   useEffect(() => {
     if (rawTab !== 'task-management') return;
@@ -448,9 +460,11 @@ function SettingsViewContent() {
           (isMac || tabId !== 'agent-island') &&
           (canAccessBilling || tabId !== 'billing') &&
           (imBotsEnabled || tabId !== 'im-bot') &&
+          (globalVoiceInputEnabled || tabId !== 'voice-input') &&
+          (sharedTasksEnabled || tabId !== 'shared-tasks') &&
           (canAccessUsage || tabId !== 'usage'),
       ),
-    [canAccessBilling, canAccessUsage, isMac, imBotsEnabled],
+    [canAccessBilling, canAccessUsage, globalVoiceInputEnabled, isMac, imBotsEnabled, sharedTasksEnabled],
   );
   const waylandGlobalShortcutsJson = useSyncExternalStore(subscribeAppShortcuts, () =>
     JSON.stringify(
