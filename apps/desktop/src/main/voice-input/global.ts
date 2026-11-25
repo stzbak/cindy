@@ -38,7 +38,7 @@ import {
   onVoiceInputReady,
   prewarmVoiceInputProvider,
 } from './index.js';
-import { isAuxiliaryWindowPrewarmEnabled } from '../../shared/personalProfile.js';
+import { isAuxiliaryWindowPrewarmEnabled, isGlobalVoiceInputEnabled } from '../../shared/personalProfile.js';
 import {
   VOICE_INPUT_DICTIONARY_LEARNING_EVIDENCE_CHANNEL,
   VOICE_INPUT_DICTIONARY_LEARNING_TRACK_TIMEOUT_MS,
@@ -398,6 +398,7 @@ let overlayPrewarmAttempt = 0;
 let overlayPrewarmSkippedUntilReady = false;
 
 export function prewarmGlobalVoiceInputOverlay(): void {
+  if (!isGlobalVoiceInputEnabled(process.platform)) return;
   if (!isAuxiliaryWindowPrewarmEnabled(process.platform)) return;
   if (!(registeredAccelerator ?? registeredNativeShortcutLabel)) return;
   if (getOverlayWindow()) return;
@@ -1294,6 +1295,19 @@ async function applyVoiceInputGlobalShortcut(
   shortcut: VoiceInputShortcut | null,
 ): Promise<VoiceInputGlobalResult> {
   if (DISABLE_GLOBAL_SHORTCUTS) return { ok: true };
+  if (!isGlobalVoiceInputEnabled(process.platform)) {
+    if (registeredAccelerator) {
+      globalShortcut.unregister(registeredAccelerator);
+      registeredAccelerator = null;
+    }
+    registeredShortcut = null;
+    registeredNativeShortcutLabel = null;
+    registeredNativeShortcutKey = null;
+    stopNativeShortcutListenerPreservingCapture();
+    windowsFunctionKeyShortcutListener.stop();
+    destroyOverlayWindow();
+    return { ok: true };
+  }
   if (process.platform === 'linux' && shortcut && !isLinuxX11GlobalVoiceSupported(process.platform, process.env)) {
     return {
       ok: false,

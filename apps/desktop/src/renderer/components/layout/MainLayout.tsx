@@ -202,7 +202,7 @@ import { readRemoteBots } from '@/features/bots/useRemoteBots';
 import { useSessionEntryLocationCommits } from '@/features/bots/useSessionEntryLocationCommits';
 import { islandEntryRouteState, requestIslandEntryAlertDisposal } from '@/features/bots/islandEntryAlert';
 import { requestProviderShareJoin } from '@/features/provider-share/joinIntent';
-import { isCompanionsEnabled, isCompanionCallsEnabled } from '../../../shared/personalProfile';
+import { isCompanionsEnabled, isCompanionCallsEnabled, isSharedTasksEnabled } from '../../../shared/personalProfile';
 import { ProviderShareGlobalHost } from '@/features/provider-share/ProviderShareGlobalHost';
 import { RelayShareGlobalHost } from '@/features/relay-share/RelayShareGlobalHost';
 import { applyScreenshotComposeRequest } from '@/features/region-screenshot/screenshotTaskHandoff';
@@ -385,6 +385,7 @@ function DeviceLinkRemoteProjectsOwner({
 export function MainLayout() {
   const companionCallsEnabled = isCompanionCallsEnabled(window.electronAPI?.platform ?? '');
   const companionsEnabled = isCompanionsEnabled(window.electronAPI?.platform ?? '');
+  const sharedTasksEnabled = isSharedTasksEnabled(window.electronAPI?.platform ?? '');
   useRememberMainEntry();
   useActiveCompanionWallpaper();
   const isWaitingForSpareAssignment = useIsSecondaryWindowWaitingForAssignment();
@@ -844,6 +845,7 @@ export function MainLayout() {
         return;
       }
       if (payload.type === 'shared-task-join') {
+        if (!sharedTasksEnabled) return;
         setSharedTaskInvitation({ link: payload.link ?? buildSharedTaskInvitationLink(payload.invitation, payload.server), id: ++invitationSequence.current });
         return;
       }
@@ -2306,7 +2308,7 @@ export function MainLayout() {
       {!isSecondaryWindow() && companionsEnabled && <ChatInviteHost />}
       {/* 通话属于应用而不是任务页:切任务、换页面都不卸载;副窗只显示并转发操作。 */}
       {companionCallsEnabled && (isSecondaryWindow() ? <RemoteVoiceCallSurface /> : <GlobalVoiceCallHost />)}
-      {sharedTaskInvitation && !legalTermsGateBlocking && <JoinSharedTaskDialog key={sharedTaskInvitation.id} open initialInvitation={sharedTaskInvitation.link}
+      {sharedTasksEnabled && sharedTaskInvitation && !legalTermsGateBlocking && <JoinSharedTaskDialog key={sharedTaskInvitation.id} open initialInvitation={sharedTaskInvitation.link}
         onOpenChange={(open) => { if (!open) setSharedTaskInvitation(null); }} />}
       <GlobalDropImportListener onOpenShareImport={openShareImport} />
       {shareImportRequest && !legalTermsGateBlocking && (
