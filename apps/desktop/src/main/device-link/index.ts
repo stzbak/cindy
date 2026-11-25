@@ -309,7 +309,7 @@ import { isAgentNetActive, agentNetTransportCapabilities, agentNetAllowsLegacy, 
   refreshAgentNetLocalCandidates,
   agentNetPeerRoute, agentNetRelayStalled, agentNetPeerConnectedAt, connectAgentNetSessionPeer, agentNetPeerState, agentNetNotifyCoverage, agentNetListedPhones, agentNetNetworkChanged, agentNetRelayConnected, onAgentNetRelayChange, onAgentNetPathChange, agentNetRelayRoute, setAgentNetDuplicateIdentityCooldown, setAgentNetPendingScopedSocket } from './agentNetRuntime.js';
 import { AgentNetSessionLinks, agentNetSessionLane, outboundOnSession, routeSessionPeers, type PeerLinks } from '@cindy/agent-net';
-import { isCompanionsEnabled } from '../../shared/personalProfile.js';
+import { isCompanionsEnabled, isSharedTasksEnabled } from '../../shared/personalProfile.js';
 import { ensureInvokeLinkReady, invokeWithClosedLinkRecovery, requiresSessionLink } from './linkRecovery';
 import { noteLocalNetworkControlEnabled, noteLocalNetworkRelayOnlyPeers, onLocalNetworkGranted } from '../local-network/index.js';
 import { invalidatePluginOauth } from '../plugin-oauth/runtime.js';
@@ -2276,6 +2276,7 @@ export function initDeviceLinkService(options: DeviceLinkServiceOptions = {}): v
           await refreshProviderShareHost('agent-net-transport');
           return !!ownedProviderShareGuestAccess(providerShareGuestPeer(request.resourceId, request.scope.memberId, request.guestDeviceId));
         }
+        if (!isSharedTasksEnabled(process.platform)) return false;
         return authorizeSharedTaskTransportRequest(request);
       }, () => {
         if (client !== primaryFacade || !arbiter?.isOwner()) return;
@@ -2285,7 +2286,7 @@ export function initDeviceLinkService(options: DeviceLinkServiceOptions = {}): v
       });
       try { bindAgentNetSharing(routedClient, connectionOptions); }
       catch { log.warn('private sharing credentials unavailable'); }
-      if (client) startSharedTaskRuntime({
+      if (client && isSharedTasksEnabled(process.platform)) startSharedTaskRuntime({
         client,
         revoke(sharedTaskId, memberId) {
           for (const id of getKnownControllerIds()) {

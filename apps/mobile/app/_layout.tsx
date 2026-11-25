@@ -3,8 +3,8 @@ import { CarPlayCompanionBridge } from '@/carplay/CarPlayCompanionBridge';
 import { WatchVoiceBridge } from '@/watch-voice/WatchVoiceBridge';
 import { SharedTaskListProvider } from '@/session/SharedTaskList';
 import { taskListScreenAnimation } from '@/session/taskListNavigationPolicy';
-import { recoverUnownedPrecreatedWorktrees } from '@/session/completePrecreatedWorktreeRecovery';
-import { recentTaskKey } from '@/session/recentTasks';
+import { completePrecreatedWorktreeRecovery } from '@/session/completePrecreatedWorktreeRecovery';
+import { recentTaskKey, setRecentTaskLimit } from '@/session/recentTasks';
 import { TaskListTransitionContext, useTaskListTransition } from '@/session/SessionDrawerNavigationContext';
 import { readComposerEntry } from '@/session/composerMorph';
 import { RecentMessageHistoriesProvider } from '@/session/RecentMessageHistories';
@@ -137,6 +137,16 @@ import { ChatInviteHost } from '@/chat/ChatInviteHost';
 import { GiftCardHost } from '@/gift-card/GiftCardHost';
 import { TaskArchiveUndoHost } from '@/session/TaskArchiveUndoNotice';
 import { MobileVoiceCallHost } from '@/voice-call/MobileVoiceCallHost';
+import {
+  getMaxRecentTasks,
+  isCompanionsEnabled,
+  isGiftCardEnabled,
+  isHandheldModeEnabled,
+  isSharedTasksEnabled,
+  isUsageWidgetsEnabled,
+} from '@/config/personalProfile';
+
+setRecentTaskLimit(getMaxRecentTasks(Platform.OS));
 
 const holdSplash = () => undefined;
 
@@ -205,6 +215,9 @@ function AdaptiveNavigationStack({ accountGeneration, statusBarStyle }: {
 }
 
 function NavigationGate() {
+  const companionsEnabled = isCompanionsEnabled(Platform.OS);
+  const giftCardEnabled = isGiftCardEnabled(Platform.OS);
+  const sharedTasksEnabled = isSharedTasksEnabled(Platform.OS);
   const pendingSharedTaskInvitation = usePendingSharedTaskInvitationIntent();
   const pendingRelayJoin = Boolean(usePendingRelayJoinIntent()?.link);
   const pendingQrLogin = usePendingQrLoginIntent();
@@ -279,13 +292,13 @@ function NavigationGate() {
     }
     if (auth.isAuthenticated && inAuthGroup) {
       dismissStackToRoot(router);
-      if (pendingSharedTaskInvitation) router.replace('/shared-session');
+      if (sharedTasksEnabled && pendingSharedTaskInvitation) router.replace('/shared-session');
       else if (pendingRelayJoin) router.replace('/relay-join');
       else router.replace('/');
-    } else if (auth.isAuthenticated && pendingSharedTaskInvitation && segments.join('/') !== 'shared-session') {
+    } else if (auth.isAuthenticated && sharedTasksEnabled && pendingSharedTaskInvitation && segments.join('/') !== 'shared-session') {
       router.replace('/shared-session');
     }
-  }, [auth.initialized, auth.isAuthenticated, pendingQrLogin, pendingRelayJoin, pendingSharedTaskInvitation, router, segments]);
+  }, [auth.initialized, auth.isAuthenticated, pendingQrLogin, pendingRelayJoin, pendingSharedTaskInvitation, router, segments, sharedTasksEnabled]);
 
   const wasOnAddAccountRef = useRef(false);
   useEffect(() => {
@@ -349,10 +362,14 @@ function NavigationGate() {
       </RemoteDesktopHost>
       <TaskArchiveUndoHost />
       <MobileVoiceCallHost />
-      <ChatInviteHost ready={auth.initialized && auth.isAuthenticated
-        && segments[0] !== '(auth)' && segments[0] !== 'add-account'} />
-      <GiftCardHost ready={auth.initialized && auth.isAuthenticated
-        && segments[0] !== '(auth)' && segments[0] !== 'add-account'} />
+      {companionsEnabled ? (
+        <ChatInviteHost ready={auth.initialized && auth.isAuthenticated
+          && segments[0] !== '(auth)' && segments[0] !== 'add-account'} />
+      ) : null}
+      {giftCardEnabled ? (
+        <GiftCardHost ready={auth.initialized && auth.isAuthenticated
+          && segments[0] !== '(auth)' && segments[0] !== 'add-account'} />
+      ) : null}
     </NavigationThemeProvider>
   );
 }
@@ -501,11 +518,12 @@ function RootAfterUpdateChannel({ channel }: { channel: UpdateChannel }) {
         <PrecreatedWorktreeRecoveryBridge />
         <MobileOutboxBridge />
         <RemoteHistoryPrefetchBridge />
-        <UsageWidgetBridge />
+        {isUsageWidgetsEnabled(Platform.OS) ? <UsageWidgetBridge /> : null}
         <AgentActivityBridge />
         <ShortcutsRuntimeBridge />
         <StructuredDiagnosticsBridge />
-        <HandheldModeBridge />
+        {/* 掌机模式:手柄语音键 / 焦点导航 / 副屏(仅含 cindy-handheld 的 Android 原生包,不渲染 UI) */}
+        {isHandheldModeEnabled(Platform.OS) ? <HandheldModeBridge /> : null}
         <RootErrorBoundary fallback={renderErrorFallback}>
           <NavigationGate />
         </RootErrorBoundary>
