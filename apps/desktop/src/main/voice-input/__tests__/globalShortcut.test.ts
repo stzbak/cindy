@@ -761,44 +761,34 @@ describe('voice input global shortcut registration', () => {
     );
   });
 
-  it.each([
-    ['F16', 'F16', false],
-    ['Space', 'Ctrl+Shift+Space', true],
-  ] as const)('routes Windows %s through the native listener without prewarming ASR or the overlay', async (code, accelerator, modified) => {
+  // Unit: Personal Windows disables global voice shortcuts, native key listeners,
+  // and ASR/overlay prewarm to eliminate idle keyboard hooks and background work.
+  it('skips Windows global voice shortcut registration, native listener, and prewarm', async () => {
     setPlatform('win32');
     const { prewarmVoiceInputProvider } = await import('../index.js');
     vi.mocked(prewarmVoiceInputProvider).mockClear();
     const { registerGlobalVoiceInputIpc, prewarmGlobalVoiceInputOverlay } = await import('../global.js');
     registerGlobalVoiceInputIpc(mocks.ipcDeps);
     const setShortcut = mocks.handlers.get('voice-input:global-shortcut:set');
-    const shortcut: VoiceInputShortcut = {
+    const f16Shortcut: VoiceInputShortcut = {
       trigger: 'keyboard',
-      code,
-      key: code,
-      modifiers: { meta: false, ctrl: modified, alt: false, shift: modified, fn: false },
+      code: 'F16',
+      key: 'F16',
+      modifiers: { meta: false, ctrl: false, alt: false, shift: false, fn: false },
     };
 
-    mocks.setStoredShortcut(shortcut);
-    await setShortcut?.({}, shortcut);
+    mocks.setStoredShortcut(f16Shortcut);
+    const result = await setShortcut?.({}, f16Shortcut);
 
-    expect(mocks.windowsSetShortcut).toHaveBeenCalledWith(shortcut);
-    expect(mocks.registeredShortcuts.has(accelerator)).toBe(true);
+    expect(result).toEqual({ ok: true });
+    expect(mocks.windowsSetShortcut).not.toHaveBeenCalled();
+    expect(mocks.registeredShortcuts.has('F16')).toBe(false);
     expect(prewarmVoiceInputProvider).not.toHaveBeenCalled();
-    // Explicit prewarm is also inert; no delayed overlay is scheduled.
     prewarmGlobalVoiceInputOverlay();
     expect(setTimeout).not.toHaveBeenCalledWith(expect.any(Function), 1500);
-
-    mocks.registeredShortcuts.get(accelerator)?.();
-    expect(mocks.focusedWindow.webContents.send).not.toHaveBeenCalled();
-
-    mocks.windowsListenerOptions.onTrigger?.('start');
-    expect(mocks.focusedWindow.webContents.send).toHaveBeenCalledWith(
-      'voice-input:global-shortcut-trigger',
-      expect.objectContaining({ id: expect.any(String), phase: 'start' }),
-    );
   });
 
-  it('finishes Windows chord dictation in the overlay after release in another app', async () => {
+  it('does not start Windows chord dictation in the overlay when global voice is disabled', async () => {
     setPlatform('win32');
     vi.stubGlobal('MAIN_WINDOW_VITE_DEV_SERVER_URL', 'http://localhost:5173');
     const { BrowserWindow } = await import('electron');
@@ -815,17 +805,10 @@ describe('voice input global shortcut registration', () => {
         modifiers: { meta: false, ctrl: true, alt: false, shift: true, fn: false },
       };
       mocks.setStoredShortcut(shortcut);
-      await mocks.handlers.get('voice-input:global-shortcut:set')?.({}, shortcut);
-      mocks.windowsListenerOptions.onTrigger?.('start');
-      await vi.waitFor(() => expect(mocks.createdOverlayWindows).toHaveLength(1));
-      const overlay = mocks.createdOverlayWindows[0] as {
-        webContents: { send: ReturnType<typeof vi.fn> };
-      };
-      mocks.onHandlers.get('voice-input:global-overlay-ready')?.({ sender: overlay.webContents });
-      mocks.windowsListenerOptions.onTrigger?.('end');
-      expect(overlay.webContents.send).toHaveBeenCalledWith('voice-input:global-overlay-command', {
-        type: 'submit',
-      });
+      const result = await mocks.handlers.get('voice-input:global-shortcut:set')?.({}, shortcut);
+      expect(result).toEqual({ ok: true });
+      expect(mocks.createdOverlayWindows).toHaveLength(0);
+      expect(mocks.windowsSetShortcut).not.toHaveBeenCalled();
     } finally {
       if (previousFocus) getFocusedWindow.mockImplementation(previousFocus);
       vi.unstubAllGlobals();
@@ -835,7 +818,7 @@ describe('voice input global shortcut registration', () => {
   it.each([
     ['Space', true, false],
     ['F4', false, true],
-  ] as const)('rejects reserved Windows chords before claiming %s', async (code, ctrl, alt) => {
+  ] as const)('does not claim reserved Windows chord %s when global voice is disabled', async (code, ctrl, alt) => {
     setPlatform('win32');
     const { registerGlobalVoiceInputIpc } = await import('../global.js');
     registerGlobalVoiceInputIpc(mocks.ipcDeps);
@@ -847,12 +830,12 @@ describe('voice input global shortcut registration', () => {
     };
     mocks.setStoredShortcut(shortcut);
     const result = await mocks.handlers.get('voice-input:global-shortcut:set')?.({}, shortcut);
-    expect(result).toMatchObject({ ok: false, error: expect.stringContaining('conflicts') });
+    expect(result).toEqual({ ok: true });
     expect(mocks.registerShortcut).not.toHaveBeenCalled();
     expect(mocks.windowsSetShortcut).not.toHaveBeenCalled();
   });
 
-  it('rejects a Windows F-key that another app already owns', async () => {
+  it('does not reserve Windows F-keys even when globalShortcut registration would fail', async () => {
     setPlatform('win32');
     mocks.registerShortcut.mockImplementationOnce(() => false);
     const { registerGlobalVoiceInputIpc } = await import('../global.js');
@@ -868,7 +851,8 @@ describe('voice input global shortcut registration', () => {
     mocks.setStoredShortcut(f16Shortcut);
     const result = await setShortcut?.({}, f16Shortcut);
 
-    expect(result).toMatchObject({ ok: false });
+    expect(result).toEqual({ ok: true });
+    expect(mocks.registerShortcut).not.toHaveBeenCalled();
     expect(mocks.windowsSetShortcut).not.toHaveBeenCalled();
     expect(mocks.registeredShortcuts.has('F16')).toBe(false);
   });
@@ -883,7 +867,7 @@ describe('voice input global shortcut registration', () => {
     expect(mocks.windowsReleaseActiveTrigger).toHaveBeenCalledTimes(1);
   });
 
-  it('releases a reserved Windows F-key when the helper restart budget is exhausted', async () => {
+  it('keeps Windows F-keys unregistered across restart limit callbacks when global voice is disabled', async () => {
     setPlatform('win32');
     const { registerGlobalVoiceInputIpc } = await import('../global.js');
     registerGlobalVoiceInputIpc(mocks.ipcDeps);
@@ -897,7 +881,7 @@ describe('voice input global shortcut registration', () => {
 
     mocks.setStoredShortcut(f16Shortcut);
     await setShortcut?.({}, f16Shortcut);
-    expect(mocks.registeredShortcuts.has('F16')).toBe(true);
+    expect(mocks.registeredShortcuts.has('F16')).toBe(false);
 
     mocks.windowsListenerOptions.onRestartLimitReached?.();
     expect(mocks.registeredShortcuts.has('F16')).toBe(false);

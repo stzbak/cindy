@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import {
   isDeterministicRemoteRefusalError,
   isPeerOfflineError,
@@ -11,6 +11,7 @@ import {
   type SharedTaskListItem,
 } from '@cindy/device-link';
 import { CINDY_MAKE_ENABLED, isCindyMakeSource } from '@cindy/maker-shared/cindy-make-feature';
+import { isSharedTasksEnabled } from '@/config/personalProfile';
 import { useAuth } from '@/auth/AuthContext';
 import { getMobileAuthOwner, isMobileAuthOwnerCurrent } from '@/auth/authOwnerGeneration';
 import { remoteSessionStore } from '@/session/remoteSessionStore';
@@ -40,10 +41,11 @@ export function useSharedTasks(): readonly SharedTaskListItem[] {
   const { status: primaryStatus, sharedTaskAvailable, sharedTaskConnection } = useDeviceLinkSharedTaskState();
   const status = sharedTaskConnection?.status ?? primaryStatus;
   const knownShares = useRef(new Set<string>());
+  const sharedTasksEnabled = isSharedTasksEnabled(Platform.OS);
   const [owned, setOwned] = useState<{ owner: ReturnType<typeof getMobileAuthOwner>; tasks: SharedTaskListItem[] } | null>(null);
   useEffect(() => onSharedTaskListRefresh(() => { void api.retryHost?.(); }), [api]);
   useEffect(() => {
-    if (!isAuthenticated || status !== 'online' || sharedTaskAvailable !== true) {
+    if (!sharedTasksEnabled || !isAuthenticated || status !== 'online' || sharedTaskAvailable !== true) {
       setOwned(null);
       return;
     }
@@ -237,6 +239,6 @@ export function useSharedTasks(): readonly SharedTaskListItem[] {
       offHostReset();
       subscription.remove();
     };
-  }, [accountGeneration, api, closeLink, getPresenceAvailability, invoke, isAuthenticated, openLink, readDeviceList, sharedTaskAvailable, status]);
+  }, [accountGeneration, api, closeLink, getPresenceAvailability, invoke, isAuthenticated, openLink, readDeviceList, sharedTaskAvailable, sharedTasksEnabled, status]);
   return isAuthenticated && owned && isMobileAuthOwnerCurrent(owned.owner) ? owned.tasks : [];
 }

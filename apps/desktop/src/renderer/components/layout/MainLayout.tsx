@@ -224,7 +224,7 @@ import { useSessionEntryLocationCommits } from '@/features/bots/useSessionEntryL
 import { islandEntryRouteState, requestIslandEntryAlertDisposal } from '@/features/bots/islandEntryAlert';
 import { requestProviderShareJoin } from '@/features/provider-share/joinIntent';
 import { notifyDeviceSharesChanged } from '@/features/device-link/useDeviceShares';
-import { isCompanionsEnabled, isCompanionCallsEnabled } from '../../../shared/personalProfile';
+import { isCompanionsEnabled, isCompanionCallsEnabled, isSharedTasksEnabled } from '../../../shared/personalProfile';
 import { ProviderShareGlobalHost } from '@/features/provider-share/ProviderShareGlobalHost';
 import { RelayShareGlobalHost } from '@/features/relay-share/RelayShareGlobalHost';
 import { applyScreenshotComposeRequest } from '@/features/region-screenshot/screenshotTaskHandoff';
@@ -519,6 +519,7 @@ export function MainLayout() {
 function MainLayoutContent() {
   const companionCallsEnabled = isCompanionCallsEnabled(window.electronAPI?.platform ?? '');
   const companionsEnabled = isCompanionsEnabled(window.electronAPI?.platform ?? '');
+  const sharedTasksEnabled = isSharedTasksEnabled(window.electronAPI?.platform ?? '');
   useRememberMainEntry();
   useActiveCompanionWallpaper();
   const isWaitingForSpareAssignment = useIsSecondaryWindowWaitingForAssignment();
@@ -1022,6 +1023,7 @@ function MainLayoutContent() {
         return;
       }
       if (payload.type === 'shared-task-join') {
+        if (!sharedTasksEnabled) return;
         setSharedTaskInvitation({ link: payload.link ?? buildSharedTaskInvitationLink(payload.invitation, payload.server), id: ++invitationSequence.current });
         return;
       }
@@ -2625,7 +2627,7 @@ function MainLayoutContent() {
       <RelayShareGlobalHost manualOnly={isSecondaryWindow()} />
       {!isSecondaryWindow() && companionsEnabled && <ChatInviteHost />}
       {companionCallsEnabled && (isSecondaryWindow() ? <RemoteVoiceCallSurface /> : <GlobalVoiceCallHost />)}
-      {sharedTaskInvitation && !legalTermsGateBlocking && (
+      {sharedTasksEnabled && sharedTaskInvitation && !legalTermsGateBlocking && (
         <Suspense fallback={null}>
           <JoinSharedTaskDialog
             key={sharedTaskInvitation.id}
