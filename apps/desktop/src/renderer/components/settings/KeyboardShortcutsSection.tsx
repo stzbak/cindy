@@ -99,6 +99,7 @@ import {
 } from '../../../shared/xboxGamepad';
 import { XboxGamepadEntry, XboxGamepadSettings } from './XboxGamepadSettings';
 import { RestoreDefaultButton } from '@/components/ui/reset-buttons';
+import { isInputDevicesEnabled } from '../../../shared/personalProfile';
 
 const log = createLogger('settings:keyboard-shortcuts');
 
@@ -203,19 +204,20 @@ export function KeyboardShortcutsSection({
     captureScroll();
     setHardwarePane(pane);
   };
-  const workLouderCodex = useWorkLouderCodex({ model: 'codex-micro', watchConnection: true });
+  const inputDevicesEnabled = isInputDevicesEnabled(window.electronAPI?.platform ?? '');
+  const workLouderCodex = useWorkLouderCodex({ model: 'codex-micro', watchConnection: inputDevicesEnabled });
   const workLouderCreator = useWorkLouderCodex({
     model: 'creator-micro-2',
-    watchConnection: true,
+    watchConnection: inputDevicesEnabled,
   });
   const workLouderBoards = {
     'codex-micro': workLouderCodex,
     'creator-micro-2': workLouderCreator,
   };
-  const xboxGamepad = useXboxGamepad({ family: 'xbox', watchConnection: true });
-  const playstationGamepad = useXboxGamepad({ family: 'playstation', watchConnection: true });
-  const nintendoGamepad = useXboxGamepad({ family: 'nintendo', watchConnection: true });
-  const genericGamepad = useXboxGamepad({ family: 'generic', watchConnection: true });
+  const xboxGamepad = useXboxGamepad({ family: 'xbox', watchConnection: inputDevicesEnabled });
+  const playstationGamepad = useXboxGamepad({ family: 'playstation', watchConnection: inputDevicesEnabled });
+  const nintendoGamepad = useXboxGamepad({ family: 'nintendo', watchConnection: inputDevicesEnabled });
+  const genericGamepad = useXboxGamepad({ family: 'generic', watchConnection: inputDevicesEnabled });
   const gamepads = {
     xbox: xboxGamepad,
     playstation: playstationGamepad,
@@ -247,11 +249,11 @@ export function KeyboardShortcutsSection({
     new URLSearchParams(window.location.search).get('workLouderCodex') === '1';
 
   useEffect(() => {
-    if (workLouderOpenRequested) {
+    if (inputDevicesEnabled && workLouderOpenRequested) {
       setHardwareReturnTo('list');
       setHardwarePane('codex-micro');
     }
-  }, [workLouderOpenRequested]);
+  }, [inputDevicesEnabled, workLouderOpenRequested]);
 
   const openDevice = (device: WorkLouderModel | GamepadFamily, from: 'list' | 'accessories') => {
     setHardwareReturnTo(from);
@@ -1012,7 +1014,7 @@ export function KeyboardShortcutsSection({
       <SettingsSection>
         {globalError && <span className="text-12 text-[var(--error-fg)]">{globalError}</span>}
 
-        {VISIBLE_WORKLOUDER_MODELS.filter((model) => workLouderConnected[model]).map((model) => (
+        {inputDevicesEnabled && VISIBLE_WORKLOUDER_MODELS.filter((model) => workLouderConnected[model]).map((model) => (
           <WorkLouderCodexEntry
             key={model}
             model={model}
@@ -1021,7 +1023,7 @@ export function KeyboardShortcutsSection({
             onOpen={() => openDevice(model, 'list')}
           />
         ))}
-        {VISIBLE_GAMEPAD_FAMILIES.filter((family) => gamepadConnected[family]).map((family) => (
+        {inputDevicesEnabled && VISIBLE_GAMEPAD_FAMILIES.filter((family) => gamepadConnected[family]).map((family) => (
           <XboxGamepadEntry
             key={family}
             family={family}
@@ -1030,7 +1032,7 @@ export function KeyboardShortcutsSection({
             onOpen={() => openDevice(family, 'list')}
           />
         ))}
-        <AccessoriesEntry onOpen={() => openHardwarePane('accessories')} />
+        {inputDevicesEnabled && <AccessoriesEntry onOpen={() => openHardwarePane('accessories')} />}
 
         {/* 搜索 + 筛选工具条 */}
         <div className="flex flex-wrap items-center gap-2.5 pt-1">

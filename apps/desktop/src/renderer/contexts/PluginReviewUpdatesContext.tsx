@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { PluginReviewUpdate } from '../../shared/pluginContributions';
 import { useWindowShown } from '@/hooks/useWindowVisible';
+import { isCloudBackgroundPollersEnabled } from '../../shared/personalProfile';
 import { useAuth } from './AuthContext';
 
 const empty: PluginReviewUpdate[] = [];
@@ -26,7 +27,8 @@ export const usePluginReviewUpdates = () => useContext(PluginReviewUpdatesContex
 export function PluginReviewUpdatesProvider({ children }: { children: ReactNode }) {
   const { dataOwnerId, dataOwnerGeneration, user, mode } = useAuth();
   const owner = JSON.stringify([dataOwnerId, dataOwnerGeneration, user?.id, mode]);
-  const contributor = mode === 'cloud' && (user?.membershipKind === 'personal' || user?.membershipKind === 'org');
+  const pollersEnabled = isCloudBackgroundPollersEnabled(window.electronAPI?.platform ?? '');
+  const contributor = pollersEnabled && mode === 'cloud' && (user?.membershipKind === 'personal' || user?.membershipKind === 'org');
   const current = useRef(owner);
   current.current = owner;
   // Public and team (organization) results are separate slices read independently: a slow or

@@ -6,7 +6,7 @@ import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 import { useUpdates } from 'expo-updates';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePaneViewport } from '@/platform/AdaptiveWindowContext';
 import {
   Alert,
@@ -51,7 +51,13 @@ import {
   simpleScrollScreenSafeAreaEdges,
   usesNativePullDownMenu,
 } from '@/platform/chrome';
-import { isPersonalAndroidUpdateFeedEnabled } from '@/config/personalProfile';
+import {
+  isGiftCardEnabled,
+  isMobileTapdbEnabled,
+  isMobileVoiceSettingsEnabled,
+  isPersonalAndroidUpdateFeedEnabled,
+  isSharedTasksEnabled,
+} from '@/config/personalProfile';
 import {
   APP_BINARY_VERSION,
   AUTH_API_BASE_URL,
@@ -674,8 +680,13 @@ export default function SettingsScreen() {
     }
   }, [analyticsBusy, resumeAnalyticsReporting, t]);
 
+  const voiceSettingsEnabled = isMobileVoiceSettingsEnabled(Platform.OS);
+  const sharedTasksEnabled = isSharedTasksEnabled(Platform.OS);
+  const giftCardEnabled = isGiftCardEnabled(Platform.OS);
+  const analyticsToggleVisible = isMobileTapdbEnabled(Platform.OS);
   const openVoiceSettings = useCallback(() => {
     push('/settings/voice');
+  }, [push]);
   }, [push]);
 
   // 掌机模式:只有带 cindy-handheld 原生模块的 Android 包显示入口。
@@ -926,20 +937,22 @@ export default function SettingsScreen() {
         ) : null}
 
         {/* 语音:统一承载全局语音对话配置(与电脑同步)、语音词典与识别我的声音 */}
-        <SettingsGroup
-          footer={t('settings.voice.entryHint')}
-          testID="settings.voice.group"
-          title={t('settings.voice.sectionTitle')}
-        >
-          <ActionInfoRow
-            accessibilityLabel={t('settings.voice.openAccessibility')}
-            key="voice-settings"
-            label={t('settings.voice.label')}
-            onPress={openVoiceSettings}
-            testID="settings.voice.row"
-            value=""
-          />
-        </SettingsGroup>
+        {voiceSettingsEnabled ? (
+          <SettingsGroup
+            footer={t('settings.voice.entryHint')}
+            testID="settings.voice.group"
+            title={t('settings.voice.sectionTitle')}
+          >
+            <ActionInfoRow
+              accessibilityLabel={t('settings.voice.openAccessibility')}
+              key="voice-settings"
+              label={t('settings.voice.label')}
+              onPress={openVoiceSettings}
+              testID="settings.voice.row"
+              value=""
+            />
+          </SettingsGroup>
+        ) : null}
 
         {handheldSupported ? (
           <SettingsGroup
@@ -958,25 +971,29 @@ export default function SettingsScreen() {
         ) : null}
 
         {/* 礼品卡:与外部链接共用根级兑换面板,这里只负责打开。 */}
-        <SettingsGroup footer={t('giftCard.settingsFooter')} testID="settings.giftCard" title={t('giftCard.sectionTitle')}>
-          <ActionInfoRow
-            accessibilityLabel={t('giftCard.action')}
-            chevron={false}
-            label={t('giftCard.action')}
-            onPress={openManualGiftCard}
-            testID="settings.giftCard.redeem"
-          />
-        </SettingsGroup>
+        {giftCardEnabled ? (
+          <SettingsGroup footer={t('giftCard.settingsFooter')} testID="settings.giftCard" title={t('giftCard.sectionTitle')}>
+            <ActionInfoRow
+              accessibilityLabel={t('giftCard.action')}
+              chevron={false}
+              label={t('giftCard.action')}
+              onPress={openManualGiftCard}
+              testID="settings.giftCard.redeem"
+            />
+          </SettingsGroup>
+        ) : null}
 
-        <SettingsGroup title={t('sharedTask.title')}>
-          <ActionInfoRow
-            accessibilityLabel={t('sharedTask.manageSharing')}
-            label={t('sharedTask.manageSharing')}
-            value=""
-            onPress={() => router.push({ pathname: '/shared-session', params: { mode: 'manage' } })}
-            testID="settings.sharedTasks.row"
-          />
-        </SettingsGroup>
+        {sharedTasksEnabled ? (
+          <SettingsGroup title={t('sharedTask.title')}>
+            <ActionInfoRow
+              accessibilityLabel={t('sharedTask.manageSharing')}
+              label={t('sharedTask.manageSharing')}
+              value=""
+              onPress={() => router.push({ pathname: '/shared-session', params: { mode: 'manage' } })}
+              testID="settings.sharedTasks.row"
+            />
+          </SettingsGroup>
+        ) : null}
 
         {/* 供应商分享:查看配额、生成分享链接、处理申请(分享保存在供应商所在的电脑上)。 */}
         <SettingsGroup testID="settings.providerShares" title={t('providerShare.link.title')}>
@@ -1133,32 +1150,36 @@ export default function SettingsScreen() {
           ) : null}
         </SettingsGroup>
 
-        <SettingsGroup
-          footer={t('settings.legal.analyticsHint')}
-          messages={[analyticsMessage ? { text: analyticsMessage, testID: 'settings.analyticsMessage' } : null]}
-        >
-          <SettingsSwitchRow
-            accessibilityLabel={t('settings.legal.analytics')}
-            disabled={analyticsBusy || !analyticsReady}
-            key="analytics-toggle"
-            label={t('settings.legal.analytics')}
-            onValueChange={() => void toggleAnalytics()}
-            switchTestID="settings.analyticsToggle"
-            testID="settings.analyticsToggleRow"
-            value={analyticsEnabled}
-          />
-        </SettingsGroup>
-        {analyticsCustomized ? (
-          <SettingsGroup>
-            <ActionInfoRow
-              accessibilityLabel={t('settings.legal.analyticsReset')}
-              chevron={false}
-              onPress={() => void resetAnalytics()}
-              label={t('settings.legal.analyticsReset')}
-              testID="settings.analyticsReset"
-              value={t('settings.legal.analyticsResetAction')}
-            />
-          </SettingsGroup>
+        {analyticsToggleVisible ? (
+          <>
+            <SettingsGroup
+              footer={t('settings.legal.analyticsHint')}
+              messages={[analyticsMessage ? { text: analyticsMessage, testID: 'settings.analyticsMessage' } : null]}
+            >
+              <SettingsSwitchRow
+                accessibilityLabel={t('settings.legal.analytics')}
+                disabled={analyticsBusy || !analyticsReady}
+                key="analytics-toggle"
+                label={t('settings.legal.analytics')}
+                onValueChange={() => void toggleAnalytics()}
+                switchTestID="settings.analyticsToggle"
+                testID="settings.analyticsToggleRow"
+                value={analyticsEnabled}
+              />
+            </SettingsGroup>
+            {analyticsCustomized ? (
+              <SettingsGroup>
+                <ActionInfoRow
+                  accessibilityLabel={t('settings.legal.analyticsReset')}
+                  chevron={false}
+                  onPress={() => void resetAnalytics()}
+                  label={t('settings.legal.analyticsReset')}
+                  testID="settings.analyticsReset"
+                  value={t('settings.legal.analyticsResetAction')}
+                />
+              </SettingsGroup>
+            ) : null}
+          </>
         ) : null}
 
         {/* 开发者:Debug 日志、Beta 渠道、标识与更新信息在二级页,按用途分组。 */}
