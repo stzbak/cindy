@@ -19,6 +19,7 @@ import type { captureConsent, ConsentInvoke, ConsentChannel } from './privacyCon
 import { acknowledgeCurrentTerms, acceptCurrentLegalTerms, hasSavedLegalTerms, readLegalTermsConsentStatus, saveCurrentLegalTerms } from './legal-terms-store';
 import { createLogger } from './logger';
 import { onQuit } from './lifecycle';
+import { isDesktopTelemetryEnabled } from '../shared/personalProfile';
 import { assertTrustedAppRendererEvent } from './security/trustedAppRenderer.js';
 import { throwIpcError } from './utils/ipcValidate.js';
 import {
@@ -126,7 +127,7 @@ function writeOrThrowIpcError(write: () => void, context: string): void {
 }
 
 function isReportingAllowedNow(): boolean {
-  return isAnalyticsAllowed() && !authManager.isLocalMode();
+  return isDesktopTelemetryEnabled(process.platform) && isAnalyticsAllowed() && !authManager.isLocalMode();
 }
 
 export function analyticsSettingsPayload(): AnalyticsSettingsPayload {
