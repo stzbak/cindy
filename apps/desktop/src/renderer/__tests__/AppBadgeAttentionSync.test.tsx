@@ -588,15 +588,16 @@ it('counts a companion on another computer for a topic reply and keeps its main 
   expect(navigation.result.current.teammates).toBe(0);
 });
 
-it.each(['win32', 'linux'] as const)('suppresses muted groups in %s taskbar and navigation without replaying alerts on unmute', (platform) => {
-  vi.stubGlobal('electronAPI', { platform, notificationSetAppAttentionCount: state.publish });
+// bot-group-chat.md, section 8.5: Windows taskbar suppresses muted and unmentioned
+// mentions-only groups, flashes on new @mentions, and stays quiet when relaxing settings (unit).
+it('suppresses muted group taskbar attention without a companion navigation entry on Personal Windows', () => {
+  vi.stubGlobal('electronAPI', { platform: 'win32', notificationSetAppAttentionCount: state.publish });
   const group = { id: 'group', archived: false, notificationMode: 'all', lastReplyAt: 100 };
   botState.groups = [group];
   botState.unreadGroups = new Set([group.id]);
   const view = render(<AppBadgeAttentionSync />);
   const navigation = renderHook(useNavigationAttention);
   expect(state.publish).toHaveBeenLastCalledWith(expect.objectContaining({ count: 4 }));
-  expect(navigation.result.current.teammates).toBe(1);
 
   botState.groups = [{ ...group, notificationMode: 'none' }];
   view.rerender(<AppBadgeAttentionSync />);
@@ -616,7 +617,50 @@ it.each(['win32', 'linux'] as const)('suppresses muted groups in %s taskbar and 
     count: 4,
     windowsHasNewAttention: false,
   }));
-  expect(navigation.result.current.teammates).toBe(1);
+
+  botState.groups = [{ ...group, notificationMode: 'none' }];
+  botState.unreadGroups.clear();
+  view.rerender(<AppBadgeAttentionSync />);
+
+  // A single refresh can include unread that arrived during mute and the unmute.
+  botState.groups = [{ ...group, lastReplyAt: 200 }];
+  botState.unreadGroups.add(group.id);
+  view.rerender(<AppBadgeAttentionSync />);
+  expect(state.publish).toHaveBeenLastCalledWith(expect.objectContaining({
+    count: 4,
+    windowsHasNewAttention: false,
+  }));
+});
+
+it.each(['win32', 'linux'] as const)('suppresses muted groups in %s taskbar and navigation without replaying alerts on unmute', (platform) => {
+  vi.stubGlobal('electronAPI', { platform, notificationSetAppAttentionCount: state.publish });
+  const group = { id: 'group', archived: false, notificationMode: 'all', lastReplyAt: 100 };
+  botState.groups = [group];
+  botState.unreadGroups = new Set([group.id]);
+  const view = render(<AppBadgeAttentionSync />);
+  const navigation = renderHook(useNavigationAttention);
+  expect(state.publish).toHaveBeenLastCalledWith(expect.objectContaining({ count: 4 }));
+  expect(navigation.result.current.teammates).toBe(platform === 'win32' ? 0 : 1);
+
+  botState.groups = [{ ...group, notificationMode: 'none' }];
+  view.rerender(<AppBadgeAttentionSync />);
+  expect(state.publish).toHaveBeenLastCalledWith(expect.objectContaining({ count: 3 }));
+  expect(navigation.result.current.teammates).toBe(0);
+
+  state.publish.mockClear();
+  botState.groups = [...botState.groups, { id: 'another-muted-group', notificationMode: 'none' }];
+  botState.unreadGroups.add('another-muted-group');
+  view.rerender(<AppBadgeAttentionSync />);
+  expect(navigation.result.current.teammates).toBe(0);
+  expect(state.publish).not.toHaveBeenCalled();
+
+  botState.groups = [group, botState.groups[1]];
+  view.rerender(<AppBadgeAttentionSync />);
+  expect(state.publish).toHaveBeenLastCalledWith(expect.objectContaining({
+    count: 4,
+    windowsHasNewAttention: false,
+  }));
+  expect(navigation.result.current.teammates).toBe(platform === 'win32' ? 0 : 1);
 
   botState.groups = [{ ...group, notificationMode: 'none' }];
   botState.unreadGroups.clear();
@@ -641,7 +685,7 @@ it.each(['win32', 'linux'] as const)('suppresses muted groups in %s taskbar and 
     count: 4,
     windowsHasNewAttention: true,
   }));
-  expect(navigation.result.current.teammates).toBe(1);
+  expect(navigation.result.current.teammates).toBe(platform === 'win32' ? 0 : 1);
 
   botState.groups = [{ ...group, notificationMode: 'mentions', serverUnread: { count: 1, mentioned: false } }];
   view.rerender(<AppBadgeAttentionSync />);
