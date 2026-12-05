@@ -14,7 +14,11 @@ on:
   workflow_dispatch:
     inputs:
       expected_previous_head:
-        description: 'Weekly staging only: Personal HEAD observed before rebasing'
+        description: 'Staging only: Personal HEAD observed before rebasing'
+        required: false
+        type: string
+      expected_candidate_head:
+        description: 'Exact candidate SHA recorded by the dispatcher'
         required: false
         type: string
 
@@ -50,7 +54,11 @@ jobs:
       - name: Enforce release branch identity
         env:
           EXPECTED_PREVIOUS_HEAD: ${{ inputs.expected_previous_head }}
+          EXPECTED_CANDIDATE_HEAD: ${{ inputs.expected_candidate_head }}
         run: |
+          if [[ -n "$EXPECTED_CANDIDATE_HEAD" ]]; then
+            test "$EXPECTED_CANDIDATE_HEAD" = "$GITHUB_SHA"
+          fi
           if [ "$GITHUB_REF" = refs/heads/automation/upstream-sync-staging ]; then
             [[ "$EXPECTED_PREVIOUS_HEAD" =~ ^[a-f0-9]{40}$ ]] || exit 1
           else
