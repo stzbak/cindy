@@ -119,6 +119,7 @@ export interface HomeDisplayMenuState extends HomeFooterHintPreferences {
   taskListMode?: 'tasks' | 'inbox';
   viewMode: HomeListViewMode;
   taskInfoFields: readonly HomeTaskInfoField[];
+  showCollapsedTeammateAvatars?: boolean;
 }
 
 export type HomeDisplayPatch = Partial<Omit<HomeDisplayMenuState, "taskInfoFields" | keyof HomeFooterHintPreferences>> & {
