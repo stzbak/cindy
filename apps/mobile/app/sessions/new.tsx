@@ -4140,7 +4140,7 @@ function NewRemoteSessionContent({ creatingRef }: { creatingRef: { current: bool
 
   const startVoiceRecording = useCallback(async (): Promise<boolean> => {
     const requestedAt = Date.now();
-    if (!shouldShowMobileVoiceUi(Platform.OS)) return;
+    if (!shouldShowMobileVoiceUi(Platform.OS)) return false;
     if (
       voicePermissionRequestInFlightRef.current
       || voiceStartupInFlightRef.current
