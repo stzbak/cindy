@@ -171,6 +171,7 @@ describe("home chrome menus", () => {
       "hide",
       "view",
       "taskInfo",
+      "teammates",
     ]);
 
     expect(find(actions, "group")?.subactions?.map((item) => [item.id, item.subtitle, !!item.keepPresented])).toEqual([
@@ -413,6 +414,6 @@ describe("home chrome menus", () => {
     expect(homeDisplayActionPatch("taskInfo.time", displayState)).toEqual({ taskInfoFields: [] });
     expect(homeDisplayActionPatch("sort.bogus", displayState)).toBeNull();
     expect(homeDisplayActionPatch("group", displayState)).toBeNull();
-    expect(homeDisplayActionPatch("teammates.showCollapsedAvatars", displayState)).toBeNull();
+    expect(homeDisplayActionPatch("teammates.showCollapsedAvatars", displayState)).toEqual({ showCollapsedTeammateAvatars: false });
   });
 });
