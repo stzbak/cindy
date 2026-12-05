@@ -68,26 +68,27 @@ Android/Windows build or real-device upgrade and remote-control acceptance.
 - Resident task history tree retention (`recentTasks`) is capped at 3 on Android Personal (5 on iOS/upstream) to trim resident RAM while preserving smooth switching across the active and two recent tasks.
 - Own-account multi-device link, remote control, remote desktop, ordinary task notifications, attachments, automation, and history prefetch remain active.
 
-## Weekly upstream tracking and stable publication
+## Upstream tracking and stable publication
 
-Owner-authorized weekly maintenance runs locally every **Saturday at 07:45
-Asia/Shanghai**. It records its session, pinned source, candidate and exact Actions
-run in `run-state.json`, with redacted evidence
-under `runs/<UTC-date>/`. Source work is isolated from the reference checkout.
-The default branch is `personal`. The existing GitHub schedule remains in place
-until the separate migration task completes its final switch; this maintenance
-does not disable it or alter other automation.
+The GitHub `personal-upstream` workflow checks the official main branch and both
+CN version feeds every **Wednesday and Saturday at 05:00 Asia/Singapore**. An
+advance in either official version opens one release attempt. Source-only changes
+accumulate for the next version or an owner-authorized out-of-cycle release.
+Manual dispatch of the check is read-only by default.
 
-1. Fetch official main and rebase the small Personal commit stack.
-2. Resolve unambiguous upstream/Personal conflicts in the isolated checkout,
-   preserving upstream behavior around the smallest Personal gates. Preserve a
-   recovery point and stop if a new product decision cannot be proven correct.
-   Push the validated candidate to `automation/upstream-sync-staging` using an
-   exact lease; neither Personal nor the latest release changes at this point.
+1. The workflow checks for active Personal releases and rebases the Personal
+   commits in an isolated runner. Conflicts fail the check and retain the
+   upstream SHA, previous Personal HEAD, and conflict list in its artifact.
+2. The workflow pushes a clean candidate to `automation/upstream-sync-staging`
+   under an exact lease. Tyo-Arm follows cloud work, verifies published assets,
+   and resolves conflicts or failed regressions in an isolated checkout. It
+   preserves the previous Personal HEAD and checks for active cloud runs before
+   submitting a repaired candidate over SSH. Product decisions still go to the
+   owner. The default branch is `personal`.
 3. Explicitly dispatch the unified `personal-release.yml` pipeline, because
    built-in token pushes do not trigger ordinary push workflows.
-4. Pin the source SHA, current public official Windows/Android versions, and an
-   internal build sequence. If source and both versions match the complete latest
+4. Verify the submitted source SHA, then pin both public official platform
+   versions and an internal build sequence. If source and both versions match the complete latest
    release, stop successfully without rebuilding.
 5. Run boundary checks, typechecks, focused regressions, Windows CN installer and
    hotfix packaging, and signed Android CN APK packaging. All must succeed.
@@ -105,9 +106,11 @@ in the backup ref and the old stable release remains live; fix and dispatch agai
 Local maintenance uses the existing Personal GitHub account and dedicated SSH key;
 credentials never enter source or evidence. The existing Actions build/publish
 workflow uses its repository-scoped built-in token and existing signing secrets.
-An already dispatched build is followed by exact run ID rather than dispatched
-again. Releases, failures and blockers notify the current local schedule run;
-successful no-change checks remain silent. Device installation is separate from
+The GitHub check records the exact dispatched build run ID and source SHA. The
+local task records its session, source, candidate, run ID and verification in
+`run-state.json`, with redacted evidence under `runs/<UTC-date>/`. It follows an
+existing run before submitting another candidate. Releases, failures and blockers
+notify the current local schedule run. Successful no-change checks remain silent. Device installation is separate from
 CI and downloaded-asset checksum verification.
 
 Build jobs prefetch pinned official build tools through GitHub's asset API to
