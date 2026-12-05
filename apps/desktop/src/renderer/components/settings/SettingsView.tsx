@@ -147,7 +147,6 @@ function SettingsViewContent() {
   const sharedTasksEnabled = isSharedTasksEnabled(platform);
   const { status: speakerFilterStatus } = useVoiceSpeakerFilterStatus(
     globalVoiceInputEnabled &&
-    (platform === 'darwin' || platform === 'win32') &&
     Boolean(window.electronAPI?.voiceInput?.speakerFilter),
   );
   const voiceRefinementEnabled = useSyncExternalStore(subscribeVoiceSettings, getVoiceRefinementEnabled);
