@@ -687,7 +687,6 @@ export default function SettingsScreen() {
   const openVoiceSettings = useCallback(() => {
     push('/settings/voice');
   }, [push]);
-  }, [push]);
 
   // 掌机模式:只有带 cindy-handheld 原生模块的 Android 包显示入口。
   const handheldSupported = isHandheldModeSupported();

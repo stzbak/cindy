@@ -98,7 +98,7 @@ describe("Android home chrome menus follow the iOS pull-down", () => {
       ["taskListMode.inbox"],
       ["group", "sort"],
       ["status", "filter", "hide"],
-      ["view", "taskInfo"],
+      ["view", "taskInfo", "teammates"],
     ]);
     const sort = resolvePullDownSubmenu(actions, ["sort"]);
     expect(buildPullDownMenuSections(sort?.subactions ?? []).map((sec) => [

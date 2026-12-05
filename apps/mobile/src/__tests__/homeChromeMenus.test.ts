@@ -215,6 +215,7 @@ describe("home chrome menus", () => {
       "hide",
       "view",
       "taskInfo",
+      "teammates",
     ]);
 
     // Grouping order: device → project → dialogue → automation → im with hints.
@@ -456,6 +457,6 @@ describe("home chrome menus", () => {
     expect(homeDisplayActionPatch("taskInfo.time", displayState)).toEqual({ taskInfoFields: [] });
     expect(homeDisplayActionPatch("sort.bogus", displayState)).toBeNull();
     expect(homeDisplayActionPatch("group", displayState)).toBeNull();
-    expect(homeDisplayActionPatch("teammates.showCollapsedAvatars", displayState)).toBeNull();
+    expect(homeDisplayActionPatch("teammates.showCollapsedAvatars", displayState)).toEqual({ showCollapsedTeammateAvatars: false });
   });
 });

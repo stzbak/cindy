@@ -173,6 +173,7 @@ export interface HomeDisplayMenuState {
   taskListMode?: 'tasks' | 'inbox';
   viewMode: HomeListViewMode;
   taskInfoFields: readonly HomeTaskInfoField[];
+  showCollapsedTeammateAvatars?: boolean;
 }
 
 export type HomeDisplayPatch = Partial<Omit<HomeDisplayMenuState, "taskInfoFields">> & {
