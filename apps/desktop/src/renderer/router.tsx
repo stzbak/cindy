@@ -15,6 +15,13 @@ import { OrcaWorkflowRoute } from '@/features/cc-agent/OrcaWorkflowRoute';
 import { LegacySkillDetailRedirect } from '@/features/skillhub/LegacySkillDetailRedirect';
 import { loadPluginPage } from '@/features/plugin/GhostPluginRoute';
 import { CompanionsRouteGate } from '@/features/bots/CompanionsRouteGate';
+import {
+  loadBotGroupChatView,
+  loadBotsFeatureLayout,
+  loadBotsHomeView,
+  loadBotSessionView,
+  loadRemoteBotSessionView,
+} from '@/features/bots/botRoutePreload';
 
 function EmptyRouteFallback() {
   return null;
@@ -133,12 +140,12 @@ export const router = createHashRouter([
                         path: 'bots',
                         element: <CompanionsRouteGate />,
                         children: [{
-                          lazy: () => import('@/features/bots/BotsFeatureLayout').then(({ BotsFeatureLayout }) => ({ Component: BotsFeatureLayout })),
+                          lazy: () => loadBotsFeatureLayout().then(({ BotsFeatureLayout }) => ({ Component: BotsFeatureLayout })),
                           HydrateFallback: EmptyRouteFallback,
                           children: [
                             {
                               index: true,
-                              lazy: () => import('@/features/bots/BotsHomeView').then(({ BotsHomeView }) => ({ Component: BotsHomeView })),
+                              lazy: () => loadBotsHomeView().then(({ BotsHomeView }) => ({ Component: BotsHomeView })),
                             },
                             {
                               path: 'list',
@@ -159,19 +166,19 @@ export const router = createHashRouter([
                             // :botId 之前,/bots/groups/<id> 不会被当成一个叫 "groups" 的伙伴。
                             {
                               path: 'groups/:groupId',
-                              lazy: () => import('@/features/bots/BotGroupChatView').then(({ BotGroupChatView }) => ({ Component: BotGroupChatView })),
+                              lazy: () => loadBotGroupChatView().then(({ BotGroupChatView }) => ({ Component: BotGroupChatView })),
                             },
                             {
                               path: 'remote/:deviceId/:botId',
                               lazy: () =>
-                                import('@/features/bots/RemoteBotSessionView').then(({ RemoteBotSessionView }) => ({
+                                loadRemoteBotSessionView().then(({ RemoteBotSessionView }) => ({
                                   Component: RemoteBotSessionView,
                                 })),
                             },
                             {
                               path: 'remote/:deviceId/:botId/session/:sessionId',
                               lazy: () =>
-                                import('@/features/bots/RemoteBotSessionView').then(({ RemoteBotSessionView }) => ({
+                                loadRemoteBotSessionView().then(({ RemoteBotSessionView }) => ({
                                   Component: RemoteBotSessionView,
                                 })),
                             },
@@ -192,11 +199,11 @@ export const router = createHashRouter([
                             },
                             {
                               path: ':botId',
-                              lazy: () => import('@/features/bots/BotsHomeView').then(({ BotsHomeView }) => ({ Component: BotsHomeView })),
+                              lazy: () => loadBotsHomeView().then(({ BotsHomeView }) => ({ Component: BotsHomeView })),
                             },
                             {
                               path: ':botId/session/:sessionId',
-                              lazy: () => import('@/features/bots/BotSessionView').then(({ BotSessionView }) => ({ Component: BotSessionView })),
+                              lazy: () => loadBotSessionView().then(({ BotSessionView }) => ({ Component: BotSessionView })),
                             },
                             {
                               path: ':botId/history/:sessionId',

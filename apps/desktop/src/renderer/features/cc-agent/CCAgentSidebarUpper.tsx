@@ -1,4 +1,5 @@
 import { projectKeyForDeepLink } from '../../../shared/projectKeys';
+import { isUnknownRunNowOutcome } from '@/features/scheduler/lib/runNowOutcome';
 import { useOptionalAuthDeviceId } from '@/contexts/AuthContext';
 import { useHeaderProjectMenu, useProjectSettings, setProjectSettings } from '@/state/headerProjectMenu';
 import { rememberDeviceTaskWorkspace } from '@/state/lastCreatedTaskWorkspace';
@@ -90,6 +91,7 @@ import { MainListScopeHeader } from './sidebar/MainListScopeHeader';
 import { useEnvironmentHealthAlerts } from './sidebar/useEnvironmentHealthAlerts';
 import { SharedTasksSection } from '@/features/device-link/SharedTasksSection';
 import { TeammatesSection } from '@/features/bots/TeammatesSection';
+import { preloadBotChatRoute } from '@/features/bots/botRoutePreload';
 import { TeammateSearchResults, useTeammateSearchMatches } from '@/features/bots/TeammateSearchResults';
 import { useNavigationAttention } from '@/lib/navigationAttentionStore';
 import { useActiveMainView } from '@/hooks/useActiveMainView';
@@ -152,7 +154,11 @@ import {
   useSessionAttentionKindsWithOrcaLeads,
 } from './lib/orcaLeadWorkerAttention';
 import { patchDraft as patchNewMakerDraft } from '@/state/newMakerDraft';
-import { consumePendingProjectFocus, usePendingProjectFocus } from '@/state/pendingProjectFocus';
+import {
+  consumePendingProjectFocus,
+  markProjectLocated,
+  usePendingProjectFocus,
+} from '@/state/pendingProjectFocus';
 import {
   requestConversationSearch,
   useConversationSearchRequest,
@@ -168,7 +174,8 @@ import { useSessionDisplayRunningState } from './hooks/useSessionDisplayRunningS
 import { useOrcaWorkerAttentionWatcher } from './hooks/useOrcaWorkerAttentionWatcher';
 import { useMarkSessionsRead } from './hooks/useMarkSessionsRead';
 import { markScheduleRunsReadAndSync } from '../scheduler/lib/scheduleRunReadSync';
-import { shouldKeepCompletedTaskActive } from './lib/taskInboxCompletion';
+import { markCompletedTaskHandled, shouldKeepCompletedTaskActive } from './lib/taskInboxCompletion';
+import { scrollIntoNearestView } from './lib/scrollIntoNearestView';
 import { usePublishedAutomationScheduleSessionIndex } from './hooks/useAutomationScheduleSessionIndex';
 import { useSessionLifecycleActions } from './hooks/useSessionLifecycleActions';
 import { useSidebarFilter, useSidebarFilterGc, type UseSidebarFilterReturn } from './hooks/useSidebarFilter';
@@ -1327,9 +1334,15 @@ function ExpandedView({
           cleanup();
         } catch (e) {
           cleanup();
-          toast.error(
-            t('scheduler.toast.runFailed', { error: e instanceof Error ? e.message : String(e) }),
-          );
+          // The Host may have accepted the run before the call was cut off; the
+          // run record is the source of truth, so this is not a failure.
+          if (isUnknownRunNowOutcome(e)) {
+            toast.info(t('scheduler.toast.runOutcomeUnknown'));
+          } else {
+            toast.error(
+              t('scheduler.toast.runFailed', { error: e instanceof Error ? e.message : String(e) }),
+            );
+          }
         }
         return;
       }
@@ -1905,9 +1918,11 @@ function ExpandedView({
    *
    * 等待时序: sessions 还在 fetch (isLoading=true) 时不动作, effect 在
    * groups.projects 变化时会再跑一次。loaded 之后:
-   *   - workingDir 命中 → collapse.expand + scrollIntoView + consume
+   *   - workingDir 命中 → collapse.expand + scrollIntoView + 标题行亮一下 + consume
    *   - 不命中但被机器切换栏过滤掉了 → 先回落「所有」再判定(不消费,等 effect 重跑)
    *   - 仍不命中 → toast 提示 + consume(避免 effect 循环)
+   * 命令面板打开任务时会带上 sessionId:只展开任务所在项目,任务行成为当前任务后自己滚进视野;
+   * 不滚项目标题、不改机器筛选、找不到也不提示(用户要的是任务,不是项目)。
    */
   const pendingFocus = usePendingProjectFocus();
   const selfDeviceId = useOptionalAuthDeviceId();
@@ -1916,6 +1931,7 @@ function ExpandedView({
     if (!pendingFocus) return;
     if (isLoadingSessions) return; // 等首次加载完
     const targetDir = pendingFocus.workingDir;
+    const opensSession = Boolean(pendingFocus.sessionId);
     const targetKey = projectKeyForDeepLink(targetDir, selfDeviceId) ?? `local:${targetDir}`;
     const representativeKey = findProjectRepresentativeKey(
       groupsWithPinnedProjects.projects,
@@ -1926,12 +1942,16 @@ function ExpandedView({
       collapse.expand(representativeKey);
       // RAF 等 expand 触发的 re-render 完成 (project header DOM 在折叠态下已渲染,
       // 这里 RAF 主要给"刚 mount"的场景一帧时间让 querySelector 拿到节点)。
-      requestAnimationFrame(() => {
-        const node = document.querySelector(
-          `[data-project-workingdir="${CSS.escape(representativeKey)}"]`,
-        );
-        if (node) node.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      });
+      if (!opensSession) {
+        requestAnimationFrame(() => {
+          scrollIntoNearestView(
+            document.querySelector(`[data-project-workingdir="${CSS.escape(representativeKey)}"]`),
+          );
+          markProjectLocated(representativeKey);
+        });
+      }
+    } else if (opensSession) {
+      // 任务所在项目不在当前侧边栏里(被筛选或隐藏):不打扰,直接消费。
     } else if (selectedMachineId !== MACHINE_ALL) {
       // 目标项目可能在别的机器 / 本机,被机器切换栏过滤掉了 —— 深链是「跳到这个项目」的明确意图,
       // 应越过当前过滤:回落「所有」让它重新可见,**不消费**;selectedMachineId 变 → groups.projects
@@ -3473,6 +3493,11 @@ function ExpandedView({
           if (await blockedByAttachment()) return;
           const read = await markSessionsRead([sessionId], session?.deviceLinkDeviceId ?? undefined, { announce: false });
           if (!read) return;
+          // Reading never settles a task; Done does, by recording it on the task's computer.
+          if (!(await markCompletedTaskHandled(sessionId, session))) {
+            toast.error(t('ccAgent.sidebar.inbox.completeFailed'));
+            return;
+          }
           advanceInbox();
           // The inbox owns the reactive placement of this explicit successful action.
           return 'marked-read' as const;
@@ -4561,6 +4586,16 @@ function CollapsedView({
           badge={teammateUnread > 0 ? (
             <CountBadge count={teammateUnread} label={t('sidebar.teammateUnreadCount', { count: teammateUnread })} />
           ) : undefined}
+          onMouseEnter={() => {
+            preloadBotChatRoute('home');
+            preloadBotChatRoute('local');
+            preloadBotChatRoute('group');
+          }}
+          onFocus={() => {
+            preloadBotChatRoute('home');
+            preloadBotChatRoute('local');
+            preloadBotChatRoute('group');
+          }}
           onClick={() => navigateToView('bots')}
         />
       )}

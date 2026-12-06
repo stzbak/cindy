@@ -7,6 +7,7 @@ import { startBotReadStateSync } from '@/features/bots/botReadState';
 import { startBotGroupOutbox } from '@/features/bots/botGroupOutbox';
 import { useBotUnreadSync } from '@/features/bots/useBotUnreadSync';
 import { useRemoteBotSync } from '@/features/bots/useRemoteBots';
+import { MenubarDeviceIconSync } from '@/features/remote-device/MenubarDeviceIconSync';
 import {
   isSecondaryWindow,
   useIsSecondaryWindowWaitingForAssignment,
@@ -14,7 +15,7 @@ import {
 import { isSidebarWindow } from '@/lib/sidebarWindow';
 import { AppBadgeAttentionSync } from './AppBadgeAttentionSync';
 
-/** Full-app state survives sibling routes; only the main window publishes system attention. */
+/** Full-app state survives sibling routes; only the main window publishes system attention and menu bar device icons. */
 function ReadyAppWindowSync() {
   const companionsEnabled = isCompanionsEnabled(window.electronAPI?.platform ?? '');
   const owner = getDataOwnerGeneration();
@@ -23,7 +24,13 @@ function ReadyAppWindowSync() {
   useBotUnreadSync(companionsEnabled);
   useRemoteBotSync(companionsEnabled);
   useEffect(() => companionsEnabled ? startBotGroupOutbox() : undefined, [owner, companionsEnabled]);
-  return isSecondaryWindow() ? null : <AppBadgeAttentionSync />;
+  if (isSecondaryWindow()) return null;
+  return (
+    <>
+      <AppBadgeAttentionSync />
+      <MenubarDeviceIconSync />
+    </>
+  );
 }
 
 export function AppWindowSync() {

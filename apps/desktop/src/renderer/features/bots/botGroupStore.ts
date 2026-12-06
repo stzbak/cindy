@@ -61,6 +61,7 @@ let listReadVersion = 0;
 const PUSH_REFRESH_DELAY_MS = 300;
 let unsubscribePush: (() => void) | null = null;
 const listeners = new Set<() => void>();
+const removalListeners = new Set<(groupId: string) => void>();
 
 /**
  * The group IPC surface, or null while the preload in this window has not
@@ -341,7 +342,10 @@ export function startBotGroupSync(): () => void {
         if (!isDataOwnerPushCurrent(ownerStamp)) return;
         if (payload.change === 'attachments') return;
         ensureOwner();
-        if (payload.change === 'deleted') discardDraftTree(botGroupAttachmentScope(payload.groupId));
+        if (payload.change === 'deleted') {
+          discardDraftTree(botGroupAttachmentScope(payload.groupId));
+          for (const listener of removalListeners) listener(payload.groupId);
+        }
         if (payload.change === 'list' && payload.listState && (personalList.get(payload.groupId)?.revision ?? 0) < payload.listState.revision) {
           if (payload.listState.hidden) discardDraftTree(botGroupAttachmentScope(payload.groupId));
           personalList.set(payload.groupId, payload.listState);
@@ -376,6 +380,11 @@ export function getBotGroupListSnapshot(): BotGroupListSnapshot {
 export function subscribeBotGroups(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
+}
+
+export function subscribeBotGroupRemoval(listener: (groupId: string) => void): () => void {
+  removalListeners.add(listener);
+  return () => removalListeners.delete(listener);
 }
 
 export function useBotGroupList(): BotGroupListSnapshot {
@@ -460,4 +469,5 @@ export function resetBotGroupStoreForTests(): void {
   snapshot = EMPTY_SNAPSHOT;
   personalList.clear();
   listeners.clear();
+  removalListeners.clear();
 }
