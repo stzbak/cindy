@@ -61,7 +61,7 @@ import { useDoubleTap } from '@/session/useDoubleTap';
 import { useSessionPaneLayout, useSessionSidebarWidthPreference } from '@/session/ResidentHomeList';
 import { nativeComposerAvailable } from '@/session/ComposerNativeInput';
 import { getActiveMobileSessionRealm } from '@/config/env';
-import { isCompanionsEnabled } from '@/config/personalProfile';
+import { isCompanionsEnabled, isComposerVoiceInputEnabled } from '@/config/personalProfile';
 import { FailedScheduleNotice } from '@/session/FailedScheduleNotice';
 import { shouldShowFailedScheduleNotice, type FailedScheduleRunSnapshot } from '@cindy/maker-shared/schedule-model';
 import type { TokenSpeedSnapshot } from '@cindy/maker-shared/usage-format';
@@ -7043,7 +7043,8 @@ function SessionScreenContent({ beforeSessionSwitchRef, deferSendNavigationRef, 
     && !currentSession?.remoteHostId,
   );
   const canShowVoiceCallButton = Boolean(
-    (isCompanionVoiceTarget || isOrdinarySessionVoiceTarget)
+    isComposerVoiceInputEnabled(Platform.OS)
+    && (isCompanionVoiceTarget || isOrdinarySessionVoiceTarget)
     && !isScopedPeer(deviceId)
     && canUseComposer
     && !shareSelectionActive
@@ -7054,7 +7055,7 @@ function SessionScreenContent({ beforeSessionSwitchRef, deferSendNavigationRef, 
     && !isVoiceCallForThisSession,
   );
   const handleStartCompanionVoiceCall = useCallback(() => {
-    if (!sessionId || isVoiceCallActiveElsewhere) return;
+    if (!canShowVoiceCallButton || !sessionId || isVoiceCallActiveElsewhere) return;
     if (companionChat) {
       const botId = companionDisplay?.ref.id;
       if (!botId) return;
@@ -7081,6 +7082,7 @@ function SessionScreenContent({ beforeSessionSwitchRef, deferSendNavigationRef, 
       sessionId,
     });
   }, [
+    canShowVoiceCallButton,
     companionChat,
     companionDisplay?.ref.id,
     companionName,

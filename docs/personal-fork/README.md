@@ -7,6 +7,7 @@ This fork keeps upstream behavior available while applying narrow platform gates
 - `apps/desktop/src/shared/personalProfile.ts` disables composer dictation on Windows.
 - `apps/mobile/src/config/personalProfile.ts` disables composer dictation on Android.
 - The gate covers the main composer and the question-card answer fields. It also prevents their long-press and keyboard startup paths from opening the microphone or warming ASR.
+- On Android, the same gate hides the realtime call button in the session composer and blocks starting calls from that button, including when reopening an idle task.
 - Linux desktop and iOS retain upstream voice input. Audio attachments and other audio consumers remain unchanged.
 - The Android explicit E2E mock-audio flag remains available for automated voice tests.
 
