@@ -2315,7 +2315,8 @@ export function registerVoiceInputIpc(): void {
         },
       })), { hedgeDelayMs: context ? null : undefined, sharedAccountRateLimit: Boolean(context) });
     },
-  }) ?? null;
+  }) ?? null
+    : null;
   if (!appRestoreRegistered) {
     appRestoreRegistered = true;
     app.once('before-quit', () => {
