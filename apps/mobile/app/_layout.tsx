@@ -5,7 +5,7 @@ import { VoiceKeyboardBridge } from '@/voice-keyboard/VoiceKeyboardBridge';
 import { OwnedSharedTasksProvider } from '@/session/OwnedSharedTasksProvider';
 import { SharedTaskListProvider } from '@/session/SharedTaskList';
 import { taskListScreenAnimation } from '@/session/taskListNavigationPolicy';
-import { completePrecreatedWorktreeRecovery } from '@/session/completePrecreatedWorktreeRecovery';
+import { recoverUnownedPrecreatedWorktrees } from '@/session/completePrecreatedWorktreeRecovery';
 import { recentTaskKey, setRecentTaskLimit } from '@/session/recentTasks';
 import { TaskListTransitionContext, useTaskListTransition } from '@/session/SessionDrawerNavigationContext';
 import { readComposerEntry } from '@/session/composerMorph';
