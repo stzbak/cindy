@@ -37,12 +37,6 @@ import {
   usesNativePullDownMenu,
 } from '@/platform/chrome';
 import {
-  isGiftCardEnabled,
-  isMobileVoiceSettingsEnabled,
-  isPersonalAndroidUpdateFeedEnabled,
-  isSharedTasksEnabled,
-} from '@/config/personalProfile';
-import {
   APP_BINARY_VERSION,
   AUTH_API_BASE_URL,
   AUTH_REGION,
@@ -52,6 +46,7 @@ import { buildMobileDeviceName } from '@/device-link/mobileDeviceIdentity';
 import { formatRemoteError } from '@/device-link/remoteStatus';
 import { useSelfHostedRelay } from '@/device-link/selfHostedRelay';
 import { openManualGiftCard } from '@/gift-card/giftCardIntent';
+import { isGiftCardEnabled, isMobileVoiceSettingsEnabled, isSharedTasksEnabled } from '@/config/personalProfile';
 import { buildMobileSettingsOverview } from '@/settings/mobileSettings';
 import { SETTINGS_CONTENT_MAX_WIDTH, SettingsPaneHeader, SettingsPaneProvider } from '@/settings/SettingsSubpage';
 import { useSessionPaneLayout } from '@/session/ResidentHomeList';
@@ -154,45 +149,6 @@ export default function SettingsScreen() {
     [auth.deviceId, auth.user?.email, auth.user?.id, auth.user?.name, deviceName, status, t],
   );
 
-  // 整包版本必须读原生烧进的值(CFBundleShortVersionString / versionName):
-  // OTA 热更会把 manifest 里内嵌的 expoClient.version 覆盖给 Constants.expoConfig.version,
-  // 而热更不改原生包,若读 expoConfig 会在热更后回退成打热更时主仓 app.json 的旧值。
-  // APP_BINARY_VERSION 优先取原生层、热更后不漂移(与 mobileTapdb / env 上报同口径)。
-  const appVersion = APP_BINARY_VERSION || '0.0.0';
-  const personalApkUpdates = isPersonalAndroidUpdateFeedEnabled(Platform.OS);
-  const updatesEnabled = Updates.isEnabled && !personalApkUpdates;
-  // 当前运行的 OTA bundle 信息:检查更新时判断应急启动;版本细节展示在二级页「开发者」。
-  const { currentlyRunning } = useUpdates();
-  const updateChannel = useUpdateChannelGate(IS_OTA_SELFHOST);
-  // 允许整包分发时统一入口先查整包;TestFlight 等禁用整包的环境直接进入 JS OTA。
-  const { checkNow: checkBundleUpdate } = useBundleUpdatePrompt({
-    auto: false,
-    channel: updateChannel.channel,
-  });
-  const {
-    enabled: tfUpdateCheckEnabled,
-    checkNow: checkTestFlightUpdate,
-  } = useTestFlightUpdatePrompt({ auto: false });
-  const playManagedUpdates = Platform.OS === 'android' && isGooglePlayInstallation();
-  const bundleCheckEnabled = shouldCheckBundleUpdate({
-    isSelfHosted: IS_OTA_SELFHOST,
-    isReviewMode: REVIEW_MODE,
-    isTestFlightBuild: IS_TESTFLIGHT_BUILD,
-    isGooglePlayInstallation: playManagedUpdates,
-  });
-  const updateCheckEnabled = bundleCheckEnabled || updatesEnabled;
-  const manualUpdateCheckAvailable = updateCheckEnabled || tfUpdateCheckEnabled;
-  // 保存未翻译的结果，语言切换触发重渲染时用当前 t() 重新生成提示。
-  const updateMessage = useMemo(
-    () => updateOutcome && manualUpdateCheckMessage(updateOutcome, {
-      isTestFlightBuild: IS_TESTFLIGHT_BUILD,
-      isGooglePlayInstallation: playManagedUpdates,
-      t,
-    }),
-    [playManagedUpdates, t, updateOutcome],
-  );
-
-  const aboutSection = overview.sections.find((section) => section.id === 'about');
   const languagePickerOptions = useMemo<readonly MobileChoiceOption[]>(
     () => LANGUAGE_OPTIONS.map((option) => ({
       id: option,
@@ -274,91 +230,6 @@ export default function SettingsScreen() {
 
   const logoutMountedRef = useRef(true);
   useEffect(() => () => { logoutMountedRef.current = false; }, []);
-  const openPrivacyPolicy = useCallback(() => {
-    void Linking.openURL(LEGAL_LINKS.privacyPolicy).catch(() => undefined);
-  }, []);
-
-  const openUserAgreement = useCallback(() => {
-    void Linking.openURL(LEGAL_LINKS.termsOfService).catch(() => undefined);
-  }, []);
-
-  const checkForUpdate = useCallback(async () => {
-    // 审核模式:入口按钮已隐藏,这里再挡一层(状态由代码保证,不依赖 UI 层记得隐藏)。
-    if (REVIEW_MODE || !manualUpdateCheckAvailable || updateCheckInFlightRef.current) return;
-    updateCheckInFlightRef.current = true;
-    setUpdateOutcome(null);
-    try {
-      let tfOutcome: TestFlightCheckOutcome = 'skipped';
-      if (tfUpdateCheckEnabled) {
-        setUpdatePhase('checking');
-        tfOutcome = await checkTestFlightUpdate();
-        if (tfOutcome === 'update-available') {
-          setUpdateOutcome({ kind: 'bundle-update-available' });
-          setUpdatePhase('idle');
-          return;
-        }
-        if (tfOutcome === 'busy') {
-          setUpdateOutcome({ kind: 'busy' });
-          setUpdatePhase('idle');
-          return;
-        }
-      }
-      const manualOutcome = await runManualUpdateCheck({
-        checkBundleUpdate: bundleCheckEnabled ? checkBundleUpdate : undefined,
-        otaEnabled: updatesEnabled,
-        // 自建线由事务协调器覆盖共享 UUID，因此不再借用 analytics consent；EAS /
-        // TestFlight 仍保留原同意闸门，TapDB 的 consent 状态也完全不在这里修改。
-        ...(IS_OTA_SELFHOST
-          ? {
-              withOtaClient: (operation) => runSelfHostedOtaRequest(
-                updateChannel.channel,
-                operation,
-              ),
-            }
-          : { isConsented: hasPrivacyConsent }),
-        checkOtaUpdate: () => Updates.checkForUpdateAsync(),
-        fetchOtaUpdate: () => Updates.fetchUpdateAsync(),
-        reload: () => Updates.reloadAsync(),
-        isEmergencyLaunch: () => currentlyRunning.isEmergencyLaunch,
-        onPhase: (phase) => setUpdatePhase(phase),
-      });
-      const outcome = reconcileTestFlightManualOutcome(tfOutcome, manualOutcome);
-      setUpdateOutcome(outcome);
-      if (outcome.kind === 'bundle-update-available') {
-        setUpdatePhase('idle');
-      } else if (outcome.kind === 'up-to-date') {
-        setUpdatePhase('uptodate');
-      } else if (outcome.kind === 'ota-unavailable') {
-        setUpdatePhase('uptodate');
-      } else if (outcome.kind === 'reloading') {
-        setUpdatePhase('downloading');
-      } else if (outcome.kind === 'restart-required') {
-        // 更新已经拿到了,只是本进程重启不了 —— 不是失败态,提示文案负责说明要手动重开。
-        setUpdatePhase('uptodate');
-      } else if (outcome.kind === 'busy') {
-        setUpdatePhase('idle');
-      } else {
-        setUpdatePhase('error');
-      }
-    } finally {
-      updateCheckInFlightRef.current = false;
-    }
-  }, [
-    bundleCheckEnabled,
-    checkBundleUpdate,
-    checkTestFlightUpdate,
-    currentlyRunning.isEmergencyLaunch,
-    manualUpdateCheckAvailable,
-    t,
-    tfUpdateCheckEnabled,
-    personalApkUpdates,
-    updateChannel.channel,
-    updatesEnabled,
-  ]);
-
-  const openSelfDeviceNameEditor = useCallback(() => {
-    push('/settings/device-name');
-  }, [push]);
 
   const logout = useCallback(async () => {
     if (loggingOut) return;
@@ -454,149 +325,6 @@ export default function SettingsScreen() {
             {...categoryRow('appearance')}
             value={t(`settings.appearance.options.${themePreference}`)}
           />
-          {accountRelays.map((offer) => (
-            <ActionInfoRow
-              accessibilityLabel={t('relay.settings.accountSwitchTitle', { name: offer.name })}
-              disabled={relaySwitching}
-              key={`relay-account-${offer.ownerDeviceId}-${offer.relayId}`}
-              label={offer.name}
-              onPress={() => requestJoinAccountRelay(offer)}
-              testID={`settings.relay.account.${offer.relayId}`}
-              value={offer.kind === 'shared'
-                ? t(offer.sharedBy ? 'relay.settings.accountSharedBy' : 'relay.settings.accountSharedOn',
-                  { device: offer.ownerDeviceName, owner: offer.sharedBy ?? '' })
-                : t('relay.settings.accountManagedOn', { device: offer.ownerDeviceName })}
-            />
-          ))}
-          {selfHostedRelay ? (
-            <ActionInfoRow
-              accessibilityLabel={t('relay.settings.switchToOfficial')}
-              chevron={false}
-              disabled={relaySwitching}
-              key="relay-switch-official"
-              label={t('relay.settings.switchToOfficial')}
-              onPress={requestSwitchToOfficialRelay}
-              testID="settings.relay.switchToOfficial"
-            />
-          ) : null}
-        </SettingsGroup>
-
-        <AgentNetSettingsGroup deviceName={deviceName} />
-
-        {/* 版本:当前版本 + 统一检查入口(允许整包分发时先查整包,否则直接查热更);
-            更新方式与检查结果写在分组下方。检查不可用或审核模式时不显示检查行。 */}
-        <SettingsGroup
-          footer={updateMethodHint}
-          footerAction={showIosBetaWebsiteHint ? {
-            accessibilityLabel: t('settings.version.tryBetaHintAccessibility'),
-            accessibilityRole: 'link',
-            label: t('settings.version.tryBetaHint'),
-            onPress: openIosBetaWebsite,
-            testID: 'settings.version.betaWebsiteHint',
-          } : null}
-          footerTestID="settings.updateMethod"
-          messages={[updateMessage ? { text: updateMessage, testID: 'settings.updateMessage' } : null]}
-          testID="settings.version"
-          title={t('settings.version.sectionTitle')}
-        >
-          <View key="current-version" style={rowStyles.row}>
-            <View style={rowStyles.rowLine}>
-              <Text style={rowStyles.rowLabel}>{t('settings.version.currentLabel')}</Text>
-              {showBetaBadge ? (
-                <View style={styles.betaChannelBadge} testID="settings.betaChannelBadge">
-                  <Text style={styles.betaChannelBadgeText}>{t('settings.betaChannel.badge')}</Text>
-                </View>
-              ) : null}
-              <Text style={rowStyles.rowValue} numberOfLines={1} testID="settings.appVersion">{appVersion}</Text>
-            </View>
-          </View>
-          {/* 二级版本号:自建线打包所配对的桌面产品线版本(0.0.x),不是在线电脑的实时版本;仅自建线且已注入时显示 */}
-          {IS_OTA_SELFHOST && DESKTOP_PACKAGE_VERSION ? (
-            <InfoRow
-              key="desktop-version"
-              label={t('settings.version.pairedDesktopLabel')}
-              testID="settings.desktopVersion"
-              value={DESKTOP_PACKAGE_VERSION}
-            />
-          ) : null}
-          {showManualUpdateCheck ? (
-            <ActionInfoRow
-              accessibilityLabel={updateBusy
-                ? t(
-                  IS_TESTFLIGHT_BUILD || playManagedUpdates
-                    ? 'settings.version.testFlightCheckingAccessibility'
-                    : 'settings.version.checkingAccessibility',
-                )
-                : updateActionLabel}
-              chevron={false}
-              disabled={updateBusy}
-              key="check-update"
-              label={updateActionLabel}
-              onPress={() => void checkForUpdate()}
-              testID="settings.checkUpdateButton"
-              value={updateBusy ? t('settings.version.checking') : ''}
-            />
-          ) : null}
-          {showReleaseNotes ? (
-            <ActionInfoRow
-              accessibilityLabel={t('settings.version.releaseNotesAction')}
-              key="release-notes"
-              label={t('settings.version.releaseNotesAction')}
-              onPress={openReleaseNotes}
-              testID="settings.releaseNotesButton"
-            />
-          ) : null}
-        </SettingsGroup>
-
-        {/* Notification permission and preview preferences belong to this installation. */}
-        {isPushSupported() ? (
-          <SettingsGroup
-            footer={t('settings.notifications.taskDoneHint')
-              + (isChatBackgroundSupported() ? ` ${t('settings.notifications.backgroundHint')}` : '')
-              + (selfHostedRelay ? ` ${t('relay.settings.pushUnavailable')}` : '')}
-            messages={[pushMessage ? { text: pushMessage, testID: 'settings.pushMessage' } : null]}
-            title={t('settings.notifications.sectionTitle')}
-          >
-            <SettingsSwitchRow
-              accessibilityLabel={t('settings.notifications.taskDone')}
-              disabled={pushBusy}
-              key="push-toggle"
-              label={t('settings.notifications.taskDone')}
-              onValueChange={() => void togglePushNotifications()}
-              switchTestID="settings.pushToggle"
-              testID="settings.pushToggleRow"
-              value={pushEnabled}
-            />
-            <SettingsSwitchRow
-              accessibilityLabel={t('settings.notifications.preview')}
-              label={t('settings.notifications.preview')}
-              value={pushPreview}
-              disabled={pushBusy || !pushEnabled}
-              onValueChange={() => {
-                const next = !pushPreview;
-                setPushBusy(true);
-                void writePushPreviewEnabled(next).then(() => {
-                  setPushPreview(next);
-                  return syncPushRegistration({ enabled: pushEnabled, apiFetch: auth.apiFetch });
-                }).catch(error => setPushMessage(formatRemoteError(error))).finally(() => setPushBusy(false));
-              }}
-            />
-            {isChatBackgroundSupported() ? <ChoicePickerRow
-              expanded={backgroundPickerOpen}
-              label={t('settings.notifications.background')}
-              value={t(`settings.notifications.backgroundModes.${chatBackground}`)}
-              onPress={() => { setBackgroundPickerSnap('half'); setBackgroundPickerOpen(true); }}
-              testID="settings.backgroundPicker"
-            /> : null}
-          </SettingsGroup>
-        ) : null}
-
-        {/* 语音:统一承载全局语音对话配置(与电脑同步)、语音词典与识别我的声音 */}
-        <SettingsGroup
-          footer={t('settings.voice.entryHint')}
-          testID="settings.voice.group"
-          title={t('settings.voice.sectionTitle')}
-        >
           {voiceSettingsEnabled ? (
           <ActionInfoRow
             accessibilityLabel={t('settings.voice.openAccessibility')}

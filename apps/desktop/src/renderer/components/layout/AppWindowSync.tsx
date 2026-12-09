@@ -23,7 +23,13 @@ function ReadyAppWindowSync() {
   useBotUnreadSync(companionsEnabled);
   useRemoteBotSync(companionsEnabled);
   useEffect(() => companionsEnabled ? startBotGroupOutbox() : undefined, [owner, companionsEnabled]);
-  return isSecondaryWindow() ? null : <AppBadgeAttentionSync />;
+  if (isSecondaryWindow()) return null;
+  return (
+    <>
+      <AppBadgeAttentionSync />
+      <MenubarDeviceIconSync />
+    </>
+  );
 }
 
 export function AppWindowSync() {

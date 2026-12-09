@@ -278,10 +278,11 @@ export function useChatClient() {
       noteRateLimit: session.noteRateLimit,
       notifyPosted: (roomId: string, message: ChatMessage) => { if (current()) session.notifyPosted(roomId, message); },
       subscribePosted: session.subscribePosted,
-  const items = useMemo(() => api.enabled && own ? state.rooms.map(row => projectChatRosterRow(api.userId, api.realm, row)) : [],
-    [api.enabled, own, state.rooms, api.userId, api.realm, cacheRevision]);
-  return { items, serverIds: api.enabled ? known.current.ids : new Set<string>(), loading: api.enabled && (!own || state.loading),
-    refreshing: api.enabled && own && state.refreshing, error: api.enabled && own ? state.error : null, refresh };
+      optimisticReads: session.optimisticReads,
+      applyOptimisticReads: session.applyOptimisticReads,
+      flushOptimisticReads: session.flushOptimisticReads,
+      token: async () => { check(); await client.me(); const token = await deps.current.getAccessToken(); check(); return token; }, enabled: companionsEnabled && !!auth.user };
+  }, [companionsEnabled, owner, !!auth.user]);
 }
 
 export function useChatServerRoster(enabled: boolean) {
@@ -491,11 +492,10 @@ export function useChatServerRoster(enabled: boolean) {
     void cacheChatRoster(api.userId, api.realm, state.rooms, known.current.ids);
   }, [api, optimisticPersistGen, state.owner, state.rooms]);
   const own = state.owner === api.owner;
-      optimisticReads: session.optimisticReads,
-      applyOptimisticReads: session.applyOptimisticReads,
-      flushOptimisticReads: session.flushOptimisticReads,
-      token: async () => { check(); await client.me(); const token = await deps.current.getAccessToken(); check(); return token; }, enabled: companionsEnabled && !!auth.user };
-  }, [companionsEnabled, owner, !!auth.user]);
+  const items = useMemo(() => api.enabled && own ? state.rooms.map(row => projectChatRosterRow(api.userId, api.realm, row)) : [],
+    [api.enabled, own, state.rooms, api.userId, api.realm, cacheRevision]);
+  return { items, serverIds: api.enabled ? known.current.ids : new Set<string>(), loading: api.enabled && (!own || state.loading),
+    refreshing: api.enabled && own && state.refreshing, error: api.enabled && own ? state.error : null, refresh };
 }
 
 const FULL_READ_REUSE_MS = 30_000;
