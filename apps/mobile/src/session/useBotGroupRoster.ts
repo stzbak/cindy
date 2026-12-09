@@ -14,14 +14,7 @@ export function useBotGroupRoster(targets: readonly RemoteResourceHostTarget[], 
   const server = useChatServerRoster(active);
   const revoked = useRevokedDevices();
   const hosts = targets.length ? targets : NO_TARGETS;
-    items: active ? [...serverRows, ...legacy] : [],
-    loading: active && (server.loading || (hosts.length > 0 && list.loading)),
-    refreshing: active && (server.refreshing || list.refreshing),
-    error: active ? server.error ?? (hosts.length ? list.error : null) : null,
-    /** Server membership discovery needs no supporting computer. */
-    supported: active,
-    isOnline: (host: RemoteResourceHostTarget) => active && (!host.deviceId || (!revoked.has(host.deviceId) && list.isOnline(host))),
-    refresh: async () => { if (active) await Promise.all([server.refresh(), ...(hosts.length ? [list.refresh()] : [])]); },
+  const list = useRemoteResourceList(BOT_GROUP_REMOTE_COLLECTION_ID, hosts, active && hosts.length > 0);
   const seen = new Set(server.serverIds);
   const serverIds = new Set(server.items.map(row => row.item.ref.id));
   const assistantLinks = new Map<string, Map<string, RemoteResourceLink>>();
@@ -48,6 +41,13 @@ export function useBotGroupRoster(targets: readonly RemoteResourceHostTarget[], 
     return links?.size ? { ...row, item: { ...row.item, links: [...row.item.links, ...links.values()] } } : row;
   });
   return {
-  const list = useRemoteResourceList(BOT_GROUP_REMOTE_COLLECTION_ID, hosts, active && hosts.length > 0);
+    items: active ? [...serverRows, ...legacy] : [],
+    loading: active && (server.loading || (hosts.length > 0 && list.loading)),
+    refreshing: active && (server.refreshing || list.refreshing),
+    error: active ? server.error ?? (hosts.length ? list.error : null) : null,
+    /** Server membership discovery needs no supporting computer. */
+    supported: active,
+    isOnline: (host: RemoteResourceHostTarget) => active && (!host.deviceId || (!revoked.has(host.deviceId) && list.isOnline(host))),
+    refresh: async () => { if (active) await Promise.all([server.refresh(), ...(hosts.length ? [list.refresh()] : [])]); },
   };
 }

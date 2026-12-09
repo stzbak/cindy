@@ -122,8 +122,7 @@ import { isCompanionsEnabled } from '@/config/personalProfile';
           onOpenTask={openTeammateTask}
           onNestedTaskKeys={updateNestedTaskKeys}
         />
-        /> : null}
-import { HomeTeammatesSection, useHomeTeammatesSectionContext } from './HomeTeammatesSection';
+        /> : null}import { HomeTeammatesSection, useHomeTeammatesSectionContext } from './HomeTeammatesSection';
 import { useSidebarSessionId } from './sidebarSessionSelection';
 import {
   HomeActiveSelectionContext,
@@ -4626,8 +4625,7 @@ function HomeScreenContent({ active = true, width, newSessionInSystemBar = false
           restoreListPosition();
         }}
         sections={sections}
-        ListHeaderComponent={listHeaderComponent}
-        style={styles.homeList}
+        ListHeaderComponent={listHeaderComponent}        style={styles.homeList}
         keyExtractor={(item) => item.key}
         initialNumToRender={Platform.OS === 'android' && groupByProject ? 4 : HOME_LIST_INITIAL_RENDER_COUNT}
         maxToRenderPerBatch={Platform.OS === 'android' && groupByProject ? 2 : HOME_LIST_RENDER_BATCH_SIZE}
