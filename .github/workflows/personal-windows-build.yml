@@ -42,6 +42,13 @@ jobs:
           fetch-depth: 0
           lfs: true
 
+      - name: Pin upstream migration baseline for db validation
+        shell: pwsh
+        run: |
+          git fetch --no-tags https://github.com/makecindy/cindy.git main
+          $sha = (git rev-parse FETCH_HEAD).Trim()
+          Add-Content -Path $env:GITHUB_ENV -Value "XDT_MIGRATION_BASE_REF=$sha"
+
       - name: Setup pnpm
         uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
         with:
