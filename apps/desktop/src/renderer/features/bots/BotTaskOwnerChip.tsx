@@ -22,8 +22,7 @@ export function BotTaskOwnerChip({ session }: { session: Session }) {
   }, [companionsEnabled]);
   const bot = useSessionDelegatingBot(session);
   if (!companionsEnabled || !bot) return null;
-  const showPawMark = isLiveBlackCatAvatar(bot.avatar);
-  const origin = session.createdBySession;
+  const showPawMark = isLiveBlackCatAvatar(bot.avatar);  const origin = session.createdBySession;
   const sourceTarget = parseSourceSessionTarget(origin?.sessionId);
   const botRoute = `/bots/${encodeURIComponent(bot.id)}`;
   const handleOpen = () => {
@@ -52,7 +51,7 @@ export function BotTaskOwnerChip({ session }: { session: Session }) {
   return (
     <button
       type="button"
-      onClick={() => navigate(`/bots/${encodeURIComponent(bot.id)}`)}
+      onClick={handleOpen}
       aria-label={t('bots.session.backToBot', { name: bot.name })}
       title={t('bots.session.backToBot', { name: bot.name })}
       className="ml-1.5 inline-flex h-6 min-w-0 max-w-[200px] shrink items-center gap-1.5 rounded-full px-2 text-12 text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
