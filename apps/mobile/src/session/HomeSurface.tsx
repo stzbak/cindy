@@ -111,14 +111,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useAuth } from '@/auth/AuthContext';
-          activeTasksByTeammate={teammateTaskGrouping.byTeammateKey}
-          activeTasksByGroup={teammateTaskGrouping.byGroupId}
-          cloudTeammateIds={cloudTeammateIds}
-          cindyTeammateIds={cindyTeammateIds}
-          onOpenTask={openTeammateTask}
-          onNestedTaskKeys={updateNestedTaskKeys}
-        />
-        /> : null}
+import { dismissStackToRoot } from '@/utils/navigationReset';
+import { isCompanionsEnabled } from '@/config/personalProfile';
 import { HomeTeammatesSection, useHomeTeammatesSectionContext } from './HomeTeammatesSection';
 import {
   HomeActiveSelectionContext,
@@ -4474,8 +4468,13 @@ function HomeScreenContent({ active = true, width, newSessionInSystemBar = false
           showFooter={sharedRows.length === 0 && !isBlockHomeRow(sections[0]?.data[0])}
           runDisclosure={runDisclosure}
           prepareDisclosure={prepareListDisclosure}
-import { dismissStackToRoot } from '@/utils/navigationReset';
-import { isCompanionsEnabled } from '@/config/personalProfile';
+          activeTasksByTeammate={teammateTaskGrouping.byTeammateKey}
+          activeTasksByGroup={teammateTaskGrouping.byGroupId}
+          cloudTeammateIds={cloudTeammateIds}
+          cindyTeammateIds={cindyTeammateIds}
+          onOpenTask={openTeammateTask}
+          onNestedTaskKeys={updateNestedTaskKeys}
+        /> : null}
         {sharedRows.length > 0 ? <DisclosureItem clip style={styles.projectGroup} testID="home.sharedGroup">
           <HomeReadingRow
             accessibilityRole="button"

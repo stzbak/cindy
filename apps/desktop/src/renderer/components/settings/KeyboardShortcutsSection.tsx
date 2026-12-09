@@ -102,37 +102,7 @@ import {
   type GamepadFamily,
 } from '../../../shared/xboxGamepad';
 import { XboxGamepadEntry, XboxGamepadSettings } from './XboxGamepadSettings';
-      {inputDevicesEnabled && VISIBLE_WORKLOUDER_MODELS.filter((model) => workLouderConnected[model]).map((model) => (
-        <WorkLouderCodexEntry
-          key={model}
-          model={model}
-          state={workLouderBoards[model].state}
-          loading={workLouderBoards[model].loading}
-          onOpen={() => openDevice(model, 'list')}
-        />
-      ))}
-      {inputDevicesEnabled && VISIBLE_GAMEPAD_FAMILIES.filter((family) => gamepadConnected[family]).map((family) => (
-        <XboxGamepadEntry
-          key={family}
-          family={family}
-          state={gamepads[family].state}
-          loading={gamepads[family].loading}
-          onOpen={() => openDevice(family, 'list')}
-        />
-      ))}
-      {inputDevicesEnabled && <AccessoriesEntry onOpen={() => openHardwarePane('accessories')} />}
-
-      <div ref={toolbarSentinelRef} aria-hidden="true" className="-mb-9 h-px w-full" />
-      <div
-        data-settings-sticky-header
-        className={cn(
-          'sticky top-0 z-raised -mx-2 flex flex-col gap-2 rounded-xl border px-2.5 py-2 transition-colors duration-[var(--motion-fast)]',
-          toolbarStuck
-            ? 'border-[var(--settings-theme-card-border)] bg-[var(--settings-theme-card-bg)] shadow-[shadow:var(--shadow-menu)]'
-            : 'border-transparent bg-transparent',
-        )}
-      >
-        <div className="flex flex-wrap items-center gap-2.5">
+import { isInputDevicesEnabled } from '../../../shared/personalProfile';
 
 const log = createLogger('settings:keyboard-shortcuts');
 const SWITCH_SESSION_SET = new Set<AppShortcutId>(SWITCH_SESSION_SHORTCUT_IDS);
@@ -278,57 +248,6 @@ export function KeyboardShortcutsSection({
     captureScroll();
     setHardwarePane(pane);
   };
-  const inputDevicesEnabled = isInputDevicesEnabled(window.electronAPI?.platform ?? '');
-  const workLouderCodex = useWorkLouderCodex({ model: 'codex-micro', watchConnection: inputDevicesEnabled });
-  const workLouderCreator = useWorkLouderCodex({
-    model: 'creator-micro-2',
-    watchConnection: inputDevicesEnabled,
-  });
-  const workLouderBoards = {
-    'codex-micro': workLouderCodex,
-    'creator-micro-2': workLouderCreator,
-  };
-  const xboxGamepad = useXboxGamepad({ family: 'xbox', watchConnection: inputDevicesEnabled });
-  const playstationGamepad = useXboxGamepad({ family: 'playstation', watchConnection: inputDevicesEnabled });
-  const nintendoGamepad = useXboxGamepad({ family: 'nintendo', watchConnection: inputDevicesEnabled });
-  const genericGamepad = useXboxGamepad({ family: 'generic', watchConnection: inputDevicesEnabled });
-  const gamepads = {
-    xbox: xboxGamepad,
-    playstation: playstationGamepad,
-    nintendo: nintendoGamepad,
-    generic: genericGamepad,
-  };
-  const workLouderConnected = Object.fromEntries(
-    VISIBLE_WORKLOUDER_MODELS.map((model) => [
-      model,
-      shouldShowHardwareOutside({
-        present: workLouderBoards[model].state?.devicePresent,
-        enabled: workLouderBoards[model].state?.settings.deviceEnabled,
-      }),
-    ]),
-  ) as Record<WorkLouderModel, boolean>;
-  const gamepadConnected = Object.fromEntries(
-    GAMEPAD_FAMILIES.map((family) => [
-      family,
-      shouldShowHardwareOutside({
-        present: gamepads[family].state?.devicePresent,
-        enabled: gamepads[family].state?.settings.deviceEnabled,
-      }),
-    ]),
-  ) as Record<GamepadFamily, boolean>;
-  const [error, setError] = useState<RecordingError | null>(null);
-  const [globalError, setGlobalError] = useState<string | null>(null);
-  const mutationRequestIdRef = useRef(0);
-  const workLouderOpenRequested =
-    new URLSearchParams(window.location.search).get('workLouderCodex') === '1';
-
-  useEffect(() => {
-    if (inputDevicesEnabled && workLouderOpenRequested) {
-      setHardwareReturnTo('list');
-      setHardwarePane('codex-micro');
-    }
-  }, [inputDevicesEnabled, workLouderOpenRequested]);
-
   const openDevice = (device: WorkLouderModel | GamepadFamily, from: 'list' | 'accessories') => {
     setHardwareReturnTo(from);
     openHardwarePane(device);
@@ -341,15 +260,16 @@ export function KeyboardShortcutsSection({
     }
   }, []);
 
+  const inputDevicesEnabled = isInputDevicesEnabled(window.electronAPI?.platform ?? '');
   const workLouderBoards = {
-    'codex-micro': useWorkLouderCodex({ model: 'codex-micro', watchConnection: true }),
-    'creator-micro-2': useWorkLouderCodex({ model: 'creator-micro-2', watchConnection: true }),
+    'codex-micro': useWorkLouderCodex({ model: 'codex-micro', watchConnection: inputDevicesEnabled }),
+    'creator-micro-2': useWorkLouderCodex({ model: 'creator-micro-2', watchConnection: inputDevicesEnabled }),
   };
   const gamepads = {
-    xbox: useXboxGamepad({ family: 'xbox', watchConnection: true }),
-    playstation: useXboxGamepad({ family: 'playstation', watchConnection: true }),
-    nintendo: useXboxGamepad({ family: 'nintendo', watchConnection: true }),
-    generic: useXboxGamepad({ family: 'generic', watchConnection: true }),
+    xbox: useXboxGamepad({ family: 'xbox', watchConnection: inputDevicesEnabled }),
+    playstation: useXboxGamepad({ family: 'playstation', watchConnection: inputDevicesEnabled }),
+    nintendo: useXboxGamepad({ family: 'nintendo', watchConnection: inputDevicesEnabled }),
+    generic: useXboxGamepad({ family: 'generic', watchConnection: inputDevicesEnabled }),
   };
   const connectedWorkLouderModels = VISIBLE_WORKLOUDER_MODELS.filter((model) =>
     shouldShowHardwareOutside(workLouderBoards[model].state),
@@ -1338,8 +1258,17 @@ export function KeyboardShortcutsSection({
         </SettingsSection>
       )}
 
-import { RestoreDefaultButton } from '@/components/ui/reset-buttons';
-import { isInputDevicesEnabled } from '../../../shared/personalProfile';
+      <div ref={toolbarSentinelRef} aria-hidden="true" className="-mb-9 h-px w-full" />
+      <div
+        data-settings-sticky-header
+        className={cn(
+          'sticky top-0 z-raised -mx-2 flex flex-col gap-2 rounded-xl border px-2.5 py-2 transition-colors duration-[var(--motion-fast)]',
+          toolbarStuck
+            ? 'border-[var(--settings-theme-card-border)] bg-[var(--settings-theme-card-bg)] shadow-[shadow:var(--shadow-menu)]'
+            : 'border-transparent bg-transparent',
+        )}
+      >
+        <div className="flex flex-wrap items-center gap-2.5">
           <div className="min-w-[200px] flex-1">
             <SearchInput
               surface="page"
