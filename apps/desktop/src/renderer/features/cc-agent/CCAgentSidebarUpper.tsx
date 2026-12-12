@@ -587,7 +587,7 @@ export function CCAgentSidebarUpper() {
   const allCreatorOptions = useTaskCreatorOptions();
   const creatorOptions = companionsEnabled ? allCreatorOptions : [];
   const searchSources = useSidebarSearchSources();
-  const sidebarFilter = useSidebarFilter(hiddenProjectKeys, sidebarSettingsSnapshot, creatorOptions, companionsEnabled, searchSources, projectKeyScope);
+  const sidebarFilter = useSidebarFilter(hiddenProjectKeys, sidebarSettingsSnapshot, creatorOptions, searchSources, projectKeyScope, companionsEnabled);
   const { mode: taskListMode } = useTaskListMode();
   const includeArchived = sidebarFilter.status;
   const sessionsHook = useCCSessions({ includeArchived });

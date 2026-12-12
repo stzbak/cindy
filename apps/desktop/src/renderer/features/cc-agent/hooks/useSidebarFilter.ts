@@ -276,9 +276,9 @@ export function useSidebarFilter(
   hiddenProjectKeys: ReadonlySet<string>,
   initialSnapshot: SidebarSettingsSnapshot,
   creatorOptions: readonly TaskBotIdentity[] = [],
-  creatorsEnabled = true,
   pluginSourceControls?: ReturnType<typeof useSidebarPluginSources>,
   projectKeyScope: ProjectKeyComparisonScope = window.electronAPI.platform,
+  creatorsEnabled = true,
 ): UseSidebarFilterReturn & {
   inbox: Pick<UseSidebarFilterReturn, 'projects' | 'projectsAsSet' | 'vendor' | 'creators' | 'lastActivity' | 'hideAutomations' | 'hideIm' | 'hideTaskCreated'>;
 } {
