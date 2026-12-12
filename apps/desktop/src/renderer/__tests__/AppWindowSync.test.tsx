@@ -29,8 +29,8 @@ vi.mock('@/features/bots/useBotUnreadSync', () => ({ useBotUnreadSync: (enabled 
 vi.mock('@/features/bots/useRemoteBots', () => ({ useRemoteBotSync: (enabled = true) => {
   useEffect(() => { if (!enabled) return; state.events.push('remote:start'); return () => { state.events.push('remote:stop'); }; }, [state.owner, enabled]);
 } }));
-vi.mock('@/features/bots/remoteGroupAssistantSessions', () => ({ useRemoteGroupAssistantSessionSync: () => {
-  useEffect(() => { state.events.push('remote-group:start'); return () => { state.events.push('remote-group:stop'); }; }, [state.owner]);
+vi.mock('@/features/bots/remoteGroupAssistantSessions', () => ({ useRemoteGroupAssistantSessionSync: (enabled = true) => {
+  useEffect(() => { if (!enabled) return; state.events.push('remote-group:start'); return () => { state.events.push('remote-group:stop'); }; }, [state.owner, enabled]);
 } }));
 vi.mock('../components/layout/AppBadgeAttentionSync', () => ({ AppBadgeAttentionSync: () => <span data-testid="system-attention" /> }));
 vi.mock('@/features/remote-device/MenubarDeviceIconSync', () => ({ MenubarDeviceIconSync: () => <span data-testid="menubar-device-icons" /> }));
