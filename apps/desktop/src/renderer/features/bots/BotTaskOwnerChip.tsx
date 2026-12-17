@@ -22,7 +22,8 @@ export function BotTaskOwnerChip({ session }: { session: Session }) {
   }, [companionsEnabled]);
   const bot = useSessionDelegatingBot(session);
   if (!companionsEnabled || !bot) return null;
-  const showPawMark = isLiveBlackCatAvatar(bot.avatar);  const origin = session.createdBySession;
+  const showPawMark = isLiveBlackCatAvatar(bot.avatar);
+  const origin = session.createdBySession;
   const sourceTarget = parseSourceSessionTarget(origin?.sessionId);
   const botRoute = `/bots/${encodeURIComponent(bot.id)}`;
   const handleOpen = () => {
