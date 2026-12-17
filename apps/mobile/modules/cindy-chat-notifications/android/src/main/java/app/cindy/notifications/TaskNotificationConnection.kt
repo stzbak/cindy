@@ -65,7 +65,8 @@ internal class TaskNotificationConnection(private val context: Context) {
             got401 = true
             failedAuthToken = config.token
             ChatConnectionService.requestRefresh(true)
-          }          if (response.code in listOf(403, 404, 405, 429)) retry = 60_000
+          }
+          if (response.code in listOf(403, 404, 405, 429)) retry = 60_000
           check(response.isSuccessful) { "TASK_NOTIFICATION_STREAM_UNAVAILABLE" }
           failedAuthToken = null
           check(response.header("Content-Type")?.startsWith("text/event-stream") == true)
