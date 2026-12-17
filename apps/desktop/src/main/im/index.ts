@@ -618,7 +618,6 @@ export function enableRegionalClientHandoff(
     },
   });
 }
-}
 
 async function reconcileOwnerScopedImWorkingDirs(): Promise<void> {
   const db = getDbClient().drizzle;
