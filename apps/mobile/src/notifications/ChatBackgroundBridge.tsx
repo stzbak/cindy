@@ -86,7 +86,8 @@ export function ChatBackgroundBridge() {
         if (actor || !companionsEnabled) await native.setIdentity(actor);
         // Start the independent task receiver while the Activity is still visible.
         // Chat discovery must not consume Android's foreground-service start window.
-        try { await configure(forceRefresh); } catch { }        if (!current()) return;
+        try { await configure(forceRefresh); } catch { }
+        if (!current()) return;
         if (!companionsEnabled) return;
         bindChat = async chat => {
           if (!current()) return;
@@ -112,15 +113,9 @@ export function ChatBackgroundBridge() {
           await bindChat(chat);
         } catch { }
         finally { clearTimeout(chatTimeout); }
-      } catch { mobileDebugLog('warn', 'lifecycle', 'background notification update failed'); }
+      } catch { }
       finally {
-        // Off/FCM-only modes have no service refresh loop to recover a late lookup.
-        if (lateChat && bindChat) void lateChat.then(bindChat).catch(() => { /* Keep the last verified identity. */ });
-        if (!cancelled && mobileDebugEnabled() && native.getDiagnostics) {
-          void native.getDiagnostics().then(diag => {
-            if (!cancelled) mobileDebugLog('info', 'lifecycle', 'background notification diagnostics', diag);
-          }).catch(() => {});
-        }
+        if (lateChat && bindChat) void lateChat.then(bindChat).catch(() => { });
         refreshing = false;
         if (requested) {
           const nextForce = requestedForce;
@@ -131,7 +126,8 @@ export function ChatBackgroundBridge() {
       }
     };
     const state = AppState.addEventListener('change', value => { if (value === 'active') void update(); });
-    const refresh = native.addListener('refreshRequested', (payload) => { void update(payload?.force === true); });    const prefs = subscribePushPreferences(signedOut => {
+    const refresh = native.addListener('refreshRequested', (payload) => { void update(payload?.force === true); });
+    const prefs = subscribePushPreferences(signedOut => {
       if (signedOut) { cancelled = true; void native.setIdentity(''); void native.setTaskIdentity?.(''); void native.stop(); }
       else void update();
     });
@@ -139,5 +135,6 @@ export function ChatBackgroundBridge() {
     const background = subscribeChatBackground(() => { void update(); });
     void update();
     return () => { cancelled = true; state.remove(); refresh.remove(); prefs(); availability(); background(); void native.stop(); };
-  }, [api, auth.getAccessToken, auth.refreshAccessToken, companionsEnabled, selfHostedRelay, t, i18n.language]);  return null;
+  }, [api, auth.getAccessToken, auth.refreshAccessToken, companionsEnabled, selfHostedRelay, t, i18n.language]);
+  return null;
 }

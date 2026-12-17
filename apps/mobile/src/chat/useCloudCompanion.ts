@@ -120,6 +120,7 @@ export function useCloudCompanionHome(enabled: boolean) {
     void refresh();
   }, [api, refresh]);
   return { supported: active && cached?.supported === true, actors: active ? cached?.actors ?? NO_ACTORS : NO_ACTORS,
+    retiredBotIds: active ? retiredBotIds : NO_RETIRED,
     cindyIds: active ? cached?.cindyIds ?? NO_CINDY_IDS : NO_CINDY_IDS, deviceNames: active ? deviceNames : NO_NAMES,
     error: active && failure?.owner === api.owner ? failure.error : null, refresh, setHome, readHome, deleteCompanion };
 }
