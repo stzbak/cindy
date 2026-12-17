@@ -647,25 +647,31 @@ function createXdtHelperCore(
     if (!sessionId && !context.remoteHostId) return DEFAULT_LOCAL_NO_SESSION_ALLOW;
     const remoteBotOnly = !!context.remoteHostId && context.agentKind !== 'pi';
     const defaultCategories = context.remoteHostId ? DEFAULT_REMOTE_CATEGORIES : DEFAULT_LOCAL_CATEGORIES;
-    const allow = (categories: ReadonlySet<string>): HelperSurfaceAllow => ({
-      categories,
-      ...(sessionId && !remoteBotOnly
-        ? {
-            tools: new Set([
-              'list_agents',
-              ...(!context.remoteHostId
-                ? [
-                    'create_teammate',
-                    'get_teammate_home',
-                    'move_teammate_home',
-                    'teammate_workspace_migration',
-                    ...TEAMMATE_MANAGEMENT_TOOL_NAMES,
-                  ]
-                : []),
-            ]),
-          }
-        : {}),
-    });
+    const allow = (categories: ReadonlySet<string>): HelperSurfaceAllow => {
+      const tools = sessionId && !remoteBotOnly
+        ? new Set([
+            'list_agents',
+            ...(!context.remoteHostId
+              ? [
+                  'create_teammate',
+                  'get_teammate_home',
+                  'move_teammate_home',
+                  'teammate_workspace_migration',
+                  ...TEAMMATE_MANAGEMENT_TOOL_NAMES,
+                ]
+              : []),
+          ])
+        : undefined;
+      if (tools && deps.enableCompanionTools === false) {
+        for (const name of [...tools]) {
+          if (registry.get(name)?.category === 'bots') tools.delete(name);
+        }
+      }
+      return {
+        categories,
+        ...(tools ? { tools } : {}),
+      };
+    };
     if (!sessionId) return allow(remoteBotOnly ? EMPTY_CATEGORIES : defaultCategories);
     if (!deps.resolveSurface) return allow(remoteBotOnly ? REMOTE_BOT_ONLY_CATEGORIES : defaultCategories);
     const surface = await deps.resolveSurface({ sessionId }).catch(() => 'restricted' as const);
