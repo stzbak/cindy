@@ -645,7 +645,6 @@ export function enableRegionalClientHandoff(
   if (regionalClientGate.enabled()) regionalClientGate.rebind(fullPorts);
   else regionalClientGate.enable(fullPorts);
 }
-}
 
 async function reconcileOwnerScopedImWorkingDirs(): Promise<void> {
   const feishuAdapter = getImOrchestrator('feishu')?.adapter;
