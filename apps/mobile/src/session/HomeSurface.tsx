@@ -116,14 +116,7 @@ import type { TFunction } from 'i18next';
 import { useAuth } from '@/auth/AuthContext';
 import { dismissStackToRoot } from '@/utils/navigationReset';
 import { isCompanionsEnabled } from '@/config/personalProfile';
-          activeTasksByTeammate={teammateTaskGrouping.byTeammateKey}
-          activeTasksByGroup={teammateTaskGrouping.byGroupId}
-          cloudTeammateIds={cloudTeammateIds}
-          cindyTeammateIds={cindyTeammateIds}
-          onOpenTask={openTeammateTask}
-          onNestedTaskKeys={updateNestedTaskKeys}
-        />
-        /> : null}import { HomeTeammatesSection, useHomeTeammatesSectionContext } from './HomeTeammatesSection';
+import { HomeTeammatesSection, useHomeTeammatesSectionContext } from './HomeTeammatesSection';
 import { useSidebarSessionId } from './sidebarSessionSelection';
 import {
   HomeActiveSelectionContext,
