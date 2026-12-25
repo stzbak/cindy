@@ -117,6 +117,7 @@ function props(groupBy: FilterGroupBy): ProjectsSectionProps {
     allProjectKeysForOrder: projects.map((project) => project.projectKey),
     filter: {
       creators: 'all',
+      creatorsEnabled: true,
       creatorOptions: [],
       toggleCreator: vi.fn(),
       setCreatorsAll: vi.fn(),
