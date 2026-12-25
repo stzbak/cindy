@@ -45,8 +45,18 @@ jobs:
       - name: Pin upstream migration baseline for db validation
         shell: pwsh
         run: |
-          git fetch --no-tags https://github.com/makecindy/cindy.git main
+          $baseline = 'main'
+          if ($env:GITHUB_REF -eq 'refs/heads/test/windows-cn-host-title-20261225') {
+            $baseline = '106e9799123eda455dd0f7efc995447c84b1242c'
+          }
+          git fetch --no-tags https://github.com/makecindy/cindy.git $baseline
+          if ($LASTEXITCODE) { throw 'Could not fetch migration baseline' }
           $sha = (git rev-parse FETCH_HEAD).Trim()
+          if ($baseline -ne 'main') {
+            if ($sha -ne $baseline) { throw 'Unexpected 0.1.200 migration baseline' }
+            git diff --exit-code $sha HEAD -- apps/desktop/drizzle
+            if ($LASTEXITCODE) { throw 'Migrations differ from the 0.1.200 build' }
+          }
           Add-Content -Path $env:GITHUB_ENV -Value "XDT_MIGRATION_BASE_REF=$sha"
 
       - name: Setup pnpm
