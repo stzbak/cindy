@@ -70,7 +70,9 @@ describe('project lamp after upstream sidebar merge', () => {
     const titleGroup = header.querySelector('.flex-1')!;
     expect(slot.querySelectorAll('.rounded-full').length).toBe(1);
     expect(titleGroup.querySelectorAll('.rounded-full').length).toBe(0);
-    expect(header.querySelector('.session-status-breathing')).not.toBeNull();
+    expect(header.querySelector('.session-status-breathing')).toBeNull();
+    expect(header.querySelector('[data-sidebar-right-status="running"]')).toBeNull();
+    expect(header.querySelector('[data-sidebar-right-status="done"]')).not.toBeNull();
   });
 
   it.each([null, 'done', 'error'] as const)(
@@ -80,13 +82,14 @@ describe('project lamp after upstream sidebar merge', () => {
         <ProjectNode
           {...props()}
           collapsedAttentionTone={collapsedAttentionTone}
-          lamp={{ running: false, dotTone: 'awaiting' }}
+          lamp={{ running: true, dotTone: 'awaiting' }}
         />,
       );
       const header = container.querySelector('[data-project-header]')!;
       const tone = collapsedAttentionTone === 'error' ? 'error' : 'awaiting';
       expect(header.querySelector(`[data-sidebar-right-status="${tone}"]`)).not.toBeNull();
       expect(header.querySelectorAll('.rounded-full')).toHaveLength(1);
+      expect(header.querySelector('[data-sidebar-right-status="running"]')).toBeNull();
     },
   );
 
@@ -101,6 +104,7 @@ describe('project lamp after upstream sidebar merge', () => {
     );
     const header = container.querySelector('[data-project-header]')!;
     expect(header.querySelectorAll('.rounded-full').length).toBe(0);
+    expect(header.querySelector('[data-sidebar-right-status]')).toBeNull();
     expect(header.querySelector('.session-status-breathing')).toBeNull();
   });
 });

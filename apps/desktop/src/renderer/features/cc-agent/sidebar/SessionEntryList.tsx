@@ -244,7 +244,7 @@ export function SessionEntryList({
         <button
           type="button"
           className={cn(
-            'flex h-6 w-full items-center justify-center rounded-full px-2 text-xs font-normal',
+            'flex h-7 w-full items-center rounded-lg pl-8 pr-2 text-13 font-normal',
             'text-[var(--cmd-palette-item-meta)] transition-colors hover:bg-sidebar-item-hover hover:text-foreground',
             'focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus-ring)]',
           )}

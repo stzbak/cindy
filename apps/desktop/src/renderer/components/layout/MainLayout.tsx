@@ -2273,7 +2273,6 @@ function MainLayoutContent() {
               isDragging={isDragging}
               onDragStart={handleDragStart}
               onResetWidth={resetWidth}
-              onOpenUpdateNotice={openNotice}
               onOpenVersionNotice={openVersionNotice}
               onOpenStorage={() => navigate('/settings?tab=storage')}
               peekState={sidebarPeek.isPeekVisible ? sidebarPeek.peekState : null}

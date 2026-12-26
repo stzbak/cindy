@@ -704,9 +704,17 @@ describe('mobile home desktop-first surface', () => {
     expect(projectRowSource).not.toContain('<SquarePen');
     expect(projectRowSource).not.toContain('<Ellipsis');
     expect(projectRowSource).not.toContain('project.pendingInteractionCount');
-    expect(desktopProjectNode).toContain('isCollapsed && lamp?.running');
+    const desktopGroupStatus = readSource(
+      '../../apps/desktop/src/renderer/features/cc-agent/sidebar/SidebarGroupStatus.tsx',
+    );
+    expect(desktopProjectNode).toContain('running: Boolean(lamp?.running)');
+    expect(desktopProjectNode).toContain('useGroupStatusLabel(isCollapsed ? collapsedLamp : undefined)');
+    expect(desktopProjectNode).toContain('<SidebarGroupStatus lamp={collapsedLamp} />');
+    expect(desktopGroupStatus).toMatch(/if \(lamp\.dotTone\) return <SidebarRightStatusIndicator[\s\S]*if \(!lamp\.running\) return null;[\s\S]*<Activity/);
     expect(projectRowSource).toMatch(/collapsed\s*\?\s*resolveMobileCollapsedGroupStatus\(project\.sessions,/);
-    expect(projectRowSource).toContain('<SessionStatusPulse running={!!collapsedStatus?.running}>');
+    expect(projectRowSource).toContain('const pulseProject = !androidTaskList && !!collapsedStatus?.running');
+    expect(projectRowSource).toContain('<SessionStatusPulse running={pulseProject}>');
+    expect(projectRowSource).toContain("collapsedStatus?.dot ?? (androidTaskList && collapsedStatus?.running ? 'running' : null)");
     expect(projectRowSource).toContain('home.projectCollapsedStatus.');
     expect(projectRowSource).toContain('accessibilityValue={collapsedStatusA11y ? { text: collapsedStatusA11y } : undefined}');
     expect(projectRowSource).not.toContain('project.subtitle');

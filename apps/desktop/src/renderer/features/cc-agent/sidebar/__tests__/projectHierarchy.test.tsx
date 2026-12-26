@@ -60,11 +60,13 @@ function props(): ProjectNodeProps {
 }
 
 describe('project and task hierarchy in the list sidebar', () => {
-  it('gives the project heading a stronger weight and color than task rows', () => {
+  it('keeps the full project label on a compact secondary heading', () => {
     const { container } = render(<ProjectNode {...props()} />);
     const header = container.querySelector<HTMLElement>('[data-project-header]')!;
     expect(header.classList.contains('font-semibold')).toBe(true);
-    expect(header.classList.contains('text-[var(--sidebar-nav-text)]')).toBe(true);
+    expect(header.classList.contains('text-[var(--text-secondary)]')).toBe(true);
+    expect(header.classList.contains('text-13')).toBe(true);
+    expect(header.querySelector<HTMLElement>('[data-native-title="truncated-text"]')?.title).toBe('Demo project');
     expect(header.classList.contains('font-normal')).toBe(false);
     expect(header.classList.contains('text-[var(--sidebar-list-muted)]')).toBe(false);
   });

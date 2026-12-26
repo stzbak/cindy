@@ -1,4 +1,5 @@
 import { HomeReadingRow } from './HomeReadingRow';
+import { HomeDeviceSignal, HomeDeviceSignals } from './HomeDeviceSignal';
 import { getColdStartScope, putColdStartValue } from './mobileColdStartCache';
 import { homeDeviceRosterPublisher, type HomeDeviceRosterState } from './homeDeviceRosterPublisher';
 import { buildRecentWorkspaceOptions } from './newSession';
@@ -87,6 +88,7 @@ import { DeviceLinkError, isSharedTaskPeer, SHARED_TASK_HOST_CHANNEL, type Devic
 import { OwnedSharedTasksContext } from './ownedSharedTasks';
 import { splitSharedHomeGroup, type SharedHomeRole, type SharedHomeRow } from '@/session/sharedHomeGroup';
 import {
+  Activity,
   Archive,
   ArchiveRestore,
   Bell,
@@ -513,7 +515,8 @@ const HOME_LIST_INITIAL_RENDER_COUNT = 12;
 const HomeListCell = createDisclosureListCell();
 const HOME_LIST_RENDER_BATCH_SIZE = 12;
 const HOME_LIST_WINDOW_SIZE = 5;
-const HOME_PROJECT_HEADER_HEIGHT = 56;
+const androidTaskList = Platform.OS === 'android';
+const HOME_PROJECT_HEADER_HEIGHT = androidTaskList ? 48 : 56;
 const HOME_AUTOMATION_VIEW_ALL_ROW_HEIGHT = 54;
 const HOME_SESSION_ROW_HEIGHT = 70;
 const HOME_SESSION_SINGLE_LINE_ROW_HEIGHT = 52;
@@ -4868,7 +4871,13 @@ function HomeScreenContent({ active = true, width, newSessionInSystemBar = false
       t,
     ],
   );
+  const signalDeviceIds = androidTaskList && groupByDevice ? sections.flatMap(section => {
+    if (!section.key.startsWith('device:') || !section.title) return [];
+    const deviceId = section.key.slice('device:'.length);
+    return deviceId && !disconnectedDeviceIds.has(deviceId) ? [deviceId] : [];
+  }) : [];
   const homeListContent = (
+    <HomeDeviceSignals focused={screenFocused && active} ids={signalDeviceIds} read={getDeviceConnections}>
     <HomeRowDisplayContext.Provider value={rowDisplay}>
     <HomeListViewportContext.Provider value={childViewport}>
     <ListDisclosureScope controller={disclosure.controller}>
@@ -4944,11 +4953,12 @@ function HomeScreenContent({ active = true, width, newSessionInSystemBar = false
                     ? t('devices.list.a11y.doneUnread')
                     : null,
             ].filter(Boolean).join(', ');
-            const deviceIconColor = collapsedStatus?.running
+            const pulseDevice = !androidTaskList && !!collapsedStatus?.running;
+            const deviceIconColor = pulseDevice
               ? colors.statusAccent
               : isDeviceOffline
                 ? colors.textTertiary
-                : colors.textSecondary;
+                : androidTaskList ? colors.textPrimary : colors.textSecondary;
             const header = (
               <HomeReadingRow
                 accessibilityActions={deviceId ? [{ name: 'options', label: t('session.row.moreOptions') }] : undefined}
@@ -4975,16 +4985,16 @@ function HomeScreenContent({ active = true, width, newSessionInSystemBar = false
                 </View>
                 {deviceId ? (
                   <View style={styles.deviceSectionGlyphCell}>
-                    <SessionStatusPulse running={!!collapsedStatus?.running}>
+                    <SessionStatusPulse running={pulseDevice}>
                       <LinkedMobileDeviceIcon
                         deviceId={deviceId}
-                        size={iconSize.md}
+                        size={androidTaskList ? iconSize.action : iconSize.md}
                         color={deviceIconColor}
                       />
                     </SessionStatusPulse>
                   </View>
                 ) : null}
-                <Text style={styles.deviceSectionTitle} numberOfLines={1}>{deviceTitle}</Text>
+                <Text style={styles.deviceSectionTitle} numberOfLines={androidTaskList ? undefined : 1}>{deviceTitle}</Text>
                 {isDeviceOffline ? (
                   <Text style={styles.deviceSectionOfflineBadge} numberOfLines={1}>
                     {t('devices.presentation.deviceList.status.offline')}
@@ -5005,10 +5015,13 @@ function HomeScreenContent({ active = true, width, newSessionInSystemBar = false
                       }]}
                       testID={`home.deviceCollapsedStatus.${collapsedStatus.dot}.${deviceId}`}
                     />
+                  ) : androidTaskList ? (
+                    <Activity color={colors.statusAccent} size={iconSize.lg} testID={`home.deviceCollapsedStatus.running.${deviceId}`} />
                   ) : (
                     <SessionRightSpinner testID={`home.deviceCollapsedStatus.running.${deviceId}`} />
                   )}
                 </StatusSwap>
+                {androidTaskList && deviceId && !isDeviceOffline ? <HomeDeviceSignal deviceId={deviceId} /> : null}
               </HomeReadingRow>
             );
             if (!deviceId) return header;
@@ -5172,6 +5185,7 @@ function HomeScreenContent({ active = true, width, newSessionInSystemBar = false
     </ListDisclosureScope>
     </HomeListViewportContext.Provider>
     </HomeRowDisplayContext.Provider>
+    </HomeDeviceSignals>
   );
   const homeListNode = (
     <WallpaperContext.Provider value={listWallpaper}>
@@ -6204,7 +6218,9 @@ function ProjectRow({
       : null;
     return raw && projectMuted && raw.dot === 'done' ? { ...raw, dot: null } : raw;
   }, [collapsed, projectStatusKey, orcaLeadRunningIds, project.sessions, projectMuted]);
-  const groupIconColor = collapsedStatus?.running ? colors.statusAccent : colors.textSecondary;
+  const pulseProject = !androidTaskList && !!collapsedStatus?.running;
+  const groupIconColor = pulseProject ? colors.statusAccent : colors.textSecondary;
+  const projectIconSize = androidTaskList ? iconSize.lg : iconSize.xl;
   const collapsedStatusA11y = [
     collapsedStatus?.running ? t('devices.list.a11y.running') : null,
     collapsedStatus?.dot === 'error'
@@ -6378,31 +6394,32 @@ function ProjectRow({
       }}
       rowStyle={styles.projectRow}
       style={({ pressed }) => [
+        androidTaskList && styles.androidProjectRow,
         pressed && !dragging && styles.pressed,
         dragging && styles.projectRowDragging,
       ]}
       testID={rowTestID}
     >
-      <DisclosureChevron open={!collapsed} color={colors.textSecondary} size={iconSize.xl} />
-      <SessionStatusPulse running={!!collapsedStatus?.running}>
+      <DisclosureChevron open={!collapsed} color={androidTaskList ? colors.textTertiary : colors.textSecondary} size={androidTaskList ? iconSize.sm : iconSize.xl} />
+      <SessionStatusPulse running={pulseProject}>
         {kind === 'dialogue' ? (
-          <MessagesSquare color={groupIconColor} size={iconSize.xl} strokeWidth={iconStroke.thin} />
+          <MessagesSquare color={groupIconColor} size={projectIconSize} strokeWidth={iconStroke.thin} />
         ) : kind === 'cindy-make' ? (
-          <Hammer color={groupIconColor} size={iconSize.xl} strokeWidth={iconStroke.thin} />
+          <Hammer color={groupIconColor} size={projectIconSize} strokeWidth={iconStroke.thin} />
         ) : kind === 'automation' ? (
-          <Timer color={groupIconColor} size={iconSize.xl} strokeWidth={iconStroke.thin} />
+          <Timer color={groupIconColor} size={projectIconSize} strokeWidth={iconStroke.thin} />
         ) : kind === 'im' ? (
-          <MessageCircle color={groupIconColor} size={iconSize.xl} strokeWidth={iconStroke.thin} />
+          <MessageCircle color={groupIconColor} size={projectIconSize} strokeWidth={iconStroke.thin} />
         ) : collapsed ? (
-          <Folder color={groupIconColor} size={iconSize.xl} strokeWidth={iconStroke.thin} />
+          <Folder color={groupIconColor} size={projectIconSize} strokeWidth={iconStroke.thin} />
         ) : (
-          <FolderOpen color={colors.textSecondary} size={iconSize.xl} strokeWidth={iconStroke.thin} />
+          <FolderOpen color={colors.textSecondary} size={projectIconSize} strokeWidth={iconStroke.thin} />
         )}
       </SessionStatusPulse>
       <View style={styles.projectLabel}>
         <Text
-          style={[styles.projectTitle, hasProjectTrailingDecor && styles.projectFolderTitle]}
-          numberOfLines={1}
+          style={[styles.projectTitle, androidTaskList && styles.androidProjectTitle, hasProjectTrailingDecor && styles.projectFolderTitle]}
+          numberOfLines={androidTaskList ? undefined : 1}
         >
           {project.title}
         </Text>
@@ -6416,7 +6433,7 @@ function ProjectRow({
         {machineIdentity ? <HomeProjectMachineLabel identity={machineIdentity} /> : null}
       </View>
       <Text style={styles.projectCount} numberOfLines={1}>{project.sessionCount}</Text>
-      <StatusSwap statusKey={collapsedStatus?.dot ?? null} style={styles.sessionRightStatusCell}>
+      <StatusSwap statusKey={collapsedStatus?.dot ?? (androidTaskList && collapsedStatus?.running ? 'running' : null)} style={styles.sessionRightStatusCell}>
         {collapsedStatus?.dot ? (
           <View
             style={[styles.sessionRightDot, {
@@ -6428,6 +6445,8 @@ function ProjectRow({
             }]}
             testID={`home.projectCollapsedStatus.${collapsedStatus.dot}.${project.key}`}
           />
+        ) : androidTaskList && collapsedStatus?.running ? (
+          <Activity color={colors.statusAccent} size={iconSize.lg} testID={`home.projectCollapsedStatus.running.${project.key}`} />
         ) : null}
       </StatusSwap>
     </HomeReadingRow>
@@ -7936,10 +7955,10 @@ const makeStyles = (colors: ThemeColors, listSurface: string = colors.surface) =
   },
   deviceSectionHeader: {
     alignItems: 'center',
-    backgroundColor: listSurface,
+    backgroundColor: androidTaskList && listSurface !== 'transparent' ? colors.surfaceChip : listSurface,
     flexDirection: 'row',
     gap: spacing.sm,
-    minHeight: 36,
+    minHeight: androidTaskList ? 48 : 36,
     paddingLeft: spacing.md,
     paddingRight: spacing.lg,
     paddingVertical: spacing.xs,
@@ -7954,11 +7973,11 @@ const makeStyles = (colors: ThemeColors, listSurface: string = colors.surface) =
     width: iconSize.xl,
   },
   deviceSectionTitle: {
-    color: colors.textSecondary,
+    color: androidTaskList ? colors.textPrimary : colors.textSecondary,
     flex: 1,
-    fontSize: typeScale.footnote,
-    fontWeight: fontWeight.medium,
-    lineHeight: lineHeight.caption,
+    fontSize: androidTaskList ? typeScale.bodyLarge : typeScale.footnote,
+    fontWeight: androidTaskList ? fontWeight.bold : fontWeight.medium,
+    lineHeight: androidTaskList ? lineHeight.bodyLarge : lineHeight.caption,
     minWidth: 0,
   },
   deviceSectionOfflineBadge: {
@@ -8077,6 +8096,15 @@ const makeStyles = (colors: ThemeColors, listSurface: string = colors.surface) =
     borderTopWidth: 0,
   },
 
+  androidProjectRow: {
+    minHeight: HOME_PROJECT_HEADER_HEIGHT,
+    paddingLeft: spacing.xxl,
+  },
+  androidProjectTitle: {
+    color: colors.textSecondary,
+    fontSize: typeScale.bodySmall,
+    lineHeight: lineHeight.body,
+  },
   projectRowDragging: {
     opacity: 0.28,
   },
