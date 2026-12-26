@@ -221,10 +221,9 @@ describe('collapsed project attention wiring', () => {
   it('renders the aggregate status on the trailing slot while the project is collapsed', () => {
     const slotChrome = 'group/slot relative ml-auto flex h-6 shrink-0 items-center justify-end';
     const gridChrome = 'grid h-6 grid-cols-[max-content] items-center justify-items-end';
-    expect(projectNodeSource).toContain('isCollapsed && collapsedStatusTone ? (');
-    expect(projectNodeSource).toContain(
-      '<SidebarRightStatusIndicator kind={collapsedStatusTone} isActive={false} />',
-    );
+    expect(projectNodeSource).toContain('useGroupStatusLabel(isCollapsed ? collapsedLamp : undefined)');
+    expect(projectNodeSource).toContain('dotTone: collapsedStatusTone');
+    expect(projectNodeSource).toContain('{statusLabel ? (');
     expect(projectNodeSource).not.toContain('AttentionDot');
     expect(projectNodeSource).toContain(slotChrome);
     expect(sessionItemSource).toContain(slotChrome);
@@ -235,7 +234,7 @@ describe('collapsed project attention wiring', () => {
     );
     const trailingSlot = projectNodeSource.indexOf(slotChrome);
     const indicator = projectNodeSource.indexOf(
-      '<SidebarRightStatusIndicator kind={collapsedStatusTone} isActive={false} />',
+      '<SidebarGroupStatus lamp={collapsedLamp} />',
     );
     expect(nameSpan).toBeGreaterThan(0);
     expect(trailingSlot).toBeGreaterThan(nameSpan);

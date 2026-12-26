@@ -123,7 +123,7 @@ describe('UserInfoSection reopens update notes', () => {
     updateStatus.version = version;
     render(<>
       <UpdateBanner isCollapsed={false} onOpenVersionNotice={vi.fn()} />
-      <UserInfoSection isCollapsed={false} onOpenUpdateNotice={vi.fn()} />
+      <UserInfoSection isCollapsed={false} />
     </>);
     await screen.findByRole('button', { name: 'update.banner.dismissAria' });
   }
@@ -184,21 +184,24 @@ describe('UserInfoSection reopens update notes', () => {
 
 describe('UserInfoSection update flame vs rail', () => {
   it('does not render the reopen flame in the rail layout while busy-deferred', () => {
-    render(<UserInfoSection isCollapsed onOpenUpdateNotice={() => {}} />);
+    render(<UserInfoSection isCollapsed />);
 
     expect(screen.queryByRole('button', { name: 'sidebar.user.reopenUpdateBanner' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'sidebar.user.viewReleaseNotes' })).toBeNull();
   });
 
   it('renders the reopen flame in the expanded layout while the banner is deferred', () => {
-    render(<UserInfoSection isCollapsed={false} onOpenUpdateNotice={() => {}} />);
+    render(<UserInfoSection isCollapsed={false} />);
 
     expect(screen.getByRole('button', { name: 'sidebar.user.reopenUpdateBanner' })).toBeTruthy();
   });
 
-  it('keeps the regular app version label for the personal build', () => {
+  it('keeps the version without a release notes button when the banner is not deferred', () => {
+    resetUpdateBannerDismissStoreForTests();
     render(<UserInfoSection isCollapsed={false} />);
 
+    expect(screen.queryByRole('button', { name: 'sidebar.user.viewReleaseNotes' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'sidebar.user.reopenUpdateBanner' })).toBeNull();
     expect(screen.getByText('1.0.0')).toBeTruthy();
     expect(screen.queryByText('cindyMake.versions.personal')).toBeNull();
   });
@@ -211,13 +214,13 @@ describe('UserInfoSection update flame during downloads', () => {
     updateStatus.status = 'downloading';
     updateStatus.version = '2.0.0';
     updateStatus.downloadingVersion = '2.0.0';
-    render(<UserInfoSection isCollapsed={false} onOpenUpdateNotice={() => {}} />);
+    render(<UserInfoSection isCollapsed={false} />);
 
     expect(screen.queryByRole('button', { name: 'sidebar.user.reopenUpdateBanner' })).toBeNull();
     expect(
       screen.queryByRole('button', { name: 'sidebar.user.reopenDownloadingBanner' }),
     ).toBeNull();
-    expect(screen.getByRole('button', { name: 'sidebar.user.viewReleaseNotes' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'sidebar.user.viewReleaseNotes' })).toBeNull();
   });
 
   it('labels the reopen flame as downloading after the revealed download banner is dismissed and reopens it', async () => {
@@ -237,7 +240,7 @@ describe('UserInfoSection update flame during downloads', () => {
     render(
       <>
         <UpdateBanner isCollapsed={false} />
-        <UserInfoSection isCollapsed={false} onOpenUpdateNotice={vi.fn()} />
+        <UserInfoSection isCollapsed={false} />
       </>,
     );
     expect(screen.queryByRole('progressbar')).toBeNull();
@@ -275,7 +278,7 @@ describe('UserInfoSection update flame during downloads', () => {
     const renderTree = () => (
       <>
         <UpdateBanner isCollapsed={false} />
-        <UserInfoSection isCollapsed={false} onOpenUpdateNotice={vi.fn()} />
+        <UserInfoSection isCollapsed={false} />
       </>
     );
     const { rerender } = render(renderTree());
@@ -311,7 +314,7 @@ describe('UserInfoSection update flame during downloads', () => {
     expect(
       screen.queryByRole('button', { name: 'sidebar.user.reopenDownloadingBanner' }),
     ).toBeNull();
-    expect(screen.getByRole('button', { name: 'sidebar.user.viewReleaseNotes' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'sidebar.user.viewReleaseNotes' })).toBeNull();
 
     await act(async () => { await checkForUpdateWithToast((key) => key); });
     expect(await screen.findByRole('progressbar')).toBeTruthy();
