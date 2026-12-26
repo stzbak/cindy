@@ -40,7 +40,6 @@ interface SidebarProps {
   forceMountFeatureContent?: boolean;
   onDragStart?: (e: React.PointerEvent, renderedWidth?: number) => void;
   onResetWidth?: () => void;
-  onOpenUpdateNotice?: () => void;
   onOpenVersionNotice?: (version: string) => void;
   onOpenStorage?: () => void;
   peekState?: SidebarPeekState | null;
@@ -56,7 +55,6 @@ export function Sidebar({
   forceMountFeatureContent = false,
   onDragStart,
   onResetWidth,
-  onOpenUpdateNotice,
   onOpenVersionNotice,
   onOpenStorage,
   peekState = null,
@@ -225,7 +223,7 @@ export function Sidebar({
         <NativeBuildBanner isCollapsed={(isCollapsed && !isPeek) || isRail} />
         <LocalNetworkBanner isCollapsed={(isCollapsed && !isPeek) || isRail} />
 
-        <UserInfoSection isCollapsed={isRail} onOpenUpdateNotice={onOpenUpdateNotice} />
+        <UserInfoSection isCollapsed={isRail} />
       </div>
 
       {!isCollapsed && !isPeek && (

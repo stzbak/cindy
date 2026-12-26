@@ -7,6 +7,7 @@ import {
 } from '@/contexts/dataOwnerGeneration';
 
 const POLL_MS = 2_000;
+const SIDEBAR_POLL_MS = 5_000;
 
 export interface PeerLinksState extends DeviceLinkPeerLinksSnapshot {
   takenAt: number;
@@ -25,7 +26,7 @@ function readCachedPeerLinks(api: object | undefined): PeerLinksState | null {
   return cached && isDataOwnerGenerationCurrent(cached.owner) ? cached.snapshot : null;
 }
 
-export function usePeerLinks(active: boolean, refresh: 'poll' | 'push' = 'poll'): PeerLinksState {
+export function usePeerLinks(active: boolean, refresh: 'poll' | 'push' | 'sidebar' = 'poll'): PeerLinksState {
   const owner = useSyncExternalStore(
     subscribeDataOwnerGeneration,
     getDataOwnerGeneration,
@@ -49,7 +50,7 @@ export function usePeerLinks(active: boolean, refresh: 'poll' | 'push' = 'poll')
     }
     setSnapshot(cached ?? EMPTY);
     let alive = true;
-    let pushedRevision = 0;
+    let revision = 0;
     const commit = (next: DeviceLinkPeerLinksSnapshot) => {
       if (!alive || !isDataOwnerGenerationCurrent(owner)) return;
       const stamped: PeerLinksState = { ...next, takenAt: Date.now() };
@@ -57,22 +58,30 @@ export function usePeerLinks(active: boolean, refresh: 'poll' | 'push' = 'poll')
       setSnapshot(stamped);
     };
     const pull = () => {
-      if (refresh === 'poll' && document.visibilityState !== 'visible') return;
-      const revision = pushedRevision;
+      if (refresh !== 'push' && document.visibilityState !== 'visible') return;
+      const request = ++revision;
       api.getPeerLinks().then(
-        (next) => { if (revision === pushedRevision) commit(next); },
+        (next) => { if (request === revision) commit(next); },
         () => undefined,
       );
     };
     const off = api.onPeerLinksChanged?.((next) => {
-      pushedRevision += 1;
+      revision += 1;
       commit(next);
     });
-    pull();
-    const timer = refresh === 'poll' ? setInterval(pull, POLL_MS) : undefined;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const syncPolling = () => {
+      if (timer !== undefined) clearInterval(timer);
+      if (refresh === 'sidebar' && document.visibilityState !== 'visible') return;
+      pull();
+      if (refresh !== 'push') timer = setInterval(pull, refresh === 'sidebar' ? SIDEBAR_POLL_MS : POLL_MS);
+    };
+    syncPolling();
+    if (refresh === 'sidebar') document.addEventListener('visibilitychange', syncPolling);
     return () => {
       alive = false;
       off?.();
+      if (refresh === 'sidebar') document.removeEventListener('visibilitychange', syncPolling);
       if (timer !== undefined) clearInterval(timer);
     };
   }, [active, owner, refresh]);

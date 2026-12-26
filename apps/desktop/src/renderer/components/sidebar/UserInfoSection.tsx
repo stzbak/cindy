@@ -48,7 +48,6 @@ import { openDeviceStatusModal } from '@/features/remote-device/deviceStatusModa
 
 interface UserInfoSectionProps {
   isCollapsed: boolean;
-  onOpenUpdateNotice?: () => void;
 }
 
 function AccountMenuAvatar({ account }: { account: DesktopSavedAccount }) {
@@ -79,7 +78,7 @@ function AccountMenuAvatar({ account }: { account: DesktopSavedAccount }) {
   );
 }
 
-export function UserInfoSection({ isCollapsed, onOpenUpdateNotice }: UserInfoSectionProps) {
+export function UserInfoSection({ isCollapsed }: UserInfoSectionProps) {
   const { user, mode, dataOwnerId, isCanary, listAccounts, syncAccounts, switchAccount } =
     useAuth();
   const confirmDialog = useOptionalConfirmDialog();
@@ -538,29 +537,14 @@ export function UserInfoSection({ isCollapsed, onOpenUpdateNotice }: UserInfoSec
           mobileDownloadEntry
         )}
 
-        {(onOpenUpdateNotice || isFlameReopen) && (
-          <Tip
-            text={
-              isFlameReopen
-                ? t('sidebar.user.reopenUpdateBanner')
-                : t('sidebar.user.viewReleaseNotes')
-            }
-            side="right"
-          >
+        {isFlameReopen && (
+          <Tip text={t('sidebar.user.reopenUpdateBanner')} side="right">
             <button
-              onClick={(e) => {
-                e.stopPropagation();
-                if (isFlameReopen) {
-                  restore();
-                } else {
-                  onOpenUpdateNotice?.();
-                }
+              onClick={(event) => {
+                event.stopPropagation();
+                restore();
               }}
-              aria-label={
-                isFlameReopen
-                  ? t('sidebar.user.reopenUpdateBanner')
-                  : t('sidebar.user.viewReleaseNotes')
-              }
+              aria-label={t('sidebar.user.reopenUpdateBanner')}
               className={cn(
                 'flame-btn',
                 'flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full',
@@ -571,12 +555,7 @@ export function UserInfoSection({ isCollapsed, onOpenUpdateNotice }: UserInfoSec
               )}
             >
               <Flame
-                className={cn(
-                  'h-3 w-3',
-                  isFlameReopen
-                    ? 'fill-current text-[var(--sidebar-user-card-text)]'
-                    : 'text-[var(--sidebar-user-card-text)]',
-                )}
+                className="h-3 w-3 fill-current text-[var(--sidebar-user-card-text)]"
               />
             </button>
           </Tip>

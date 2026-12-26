@@ -41,6 +41,30 @@ describe('usePeerLinks', () => {
     expect(getPeerLinks).toHaveBeenCalledTimes(2);
   });
 
+  it('refreshes a missing sidebar reading without a push and pauses while hidden', async () => {
+    vi.useFakeTimers();
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    const getPeerLinks = vi.fn(async (): Promise<DeviceLinkPeerLinksSnapshot> => ({ links: [], relayRttMs: 18 }))
+      .mockResolvedValueOnce({ links: [], relayRttMs: null });
+    vi.stubGlobal('electronAPI', { deviceLink: { getPeerLinks } });
+    const { result, unmount } = renderHook(() => usePeerLinks(true, 'sidebar'));
+    await act(async () => { await vi.advanceTimersByTimeAsync(4_999); });
+    expect(result.current.relayRttMs).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(result.current.relayRttMs).toBe(18);
+    visibility.mockReturnValue('hidden');
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+    expect(getPeerLinks).toHaveBeenCalledTimes(2);
+    visibility.mockReturnValue('visible');
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(getPeerLinks).toHaveBeenCalledTimes(3);
+    unmount();
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(getPeerLinks).toHaveBeenCalledTimes(3);
+  });
+
   it('continues polling for callers that use the default refresh mode', async () => {
     vi.useFakeTimers();
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');

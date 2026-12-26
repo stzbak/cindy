@@ -17,7 +17,7 @@ import { SidebarGroupStatus, useGroupStatusLabel } from './SidebarGroupStatus';
 const PeerLinks = createContext<PeerLinksState | null>(null);
 
 export function SidebarDeviceList({ active, children }: { active: boolean; children: ReactNode }) {
-  const snapshot = usePeerLinks(active, 'push');
+  const snapshot = usePeerLinks(active, 'sidebar');
   return (
     <PeerLinks.Provider value={snapshot}>
       <div className="flex flex-col gap-1">{children}</div>
@@ -34,10 +34,11 @@ function useSidebarConnection(deviceId: string | null, online: boolean) {
   if (!deviceId) return null;
   if (!online) return { label: t('ccAgent.sidebar.deviceGroup.offline'), rttMs: null };
   const device = devices?.find((peer) => peer.deviceId === deviceId);
+  const route = snapshot?.agentNetRoutes?.find((peer) => peer.deviceId === deviceId);
   const node = device && snapshot?.takenAt ? derivePeerNode(
     device,
     snapshot.links.find((link) => link.deviceId === deviceId),
-    snapshot.agentNetRoutes?.find((route) => route.deviceId === deviceId),
+    route,
     false,
     unresponsive.has(deviceId),
     untrusted.has(deviceId),
@@ -46,7 +47,8 @@ function useSidebarConnection(deviceId: string | null, online: boolean) {
   if (node?.status !== 'direct' && node?.status !== 'relay') {
     return { label: t('settings.devices.status.online'), rttMs: null };
   }
-  const rttMs = node.rttMs;
+  const pathRtt = node.status === 'direct' ? route?.directRttMs : route?.relayRttMs;
+  const rttMs = node.rttMs ?? (route?.path === node.status ? route.rttMs ?? pathRtt : null) ?? null;
   const path = t(`settings.remoteControl.v2.group.${node.path}`);
   return { label: rttMs == null ? path : `${path} · ${formatRtt(rttMs, t)}`, rttMs };
 }
@@ -69,7 +71,7 @@ export function SidebarDeviceButton({
   const details = [status, connection?.label].filter(Boolean).join(' · ');
   const Chevron = collapsed ? ChevronRight : ChevronDown;
   return (
-    <Tip text={details} side="right">
+    <Tip text={status} side="right">
       <button
         type="button"
         onClick={onToggle}
