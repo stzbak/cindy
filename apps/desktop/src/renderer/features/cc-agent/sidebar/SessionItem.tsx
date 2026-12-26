@@ -1076,13 +1076,13 @@ export const SessionItem = withSidebarNavigation<SessionItemProps>(function Sess
         openMenuAt({ x: e.clientX, y: e.clientY });
       }}
       className={cn(
-        'group relative flex h-8 w-full items-center rounded-full',
+        'group relative flex h-8 w-full items-center rounded-lg',
         !isEditing && hasAutomationMeta ? 'gap-1.5' : 'gap-2.5',
         'select-none',
         showInlineProjectIcon && infoPrRef
           ? 'pl-[clamp(3px,calc(100%_-_117px),12px)] pr-[clamp(2px,calc(100%_-_118px),8px)]'
           : 'pl-3 pr-2',
-        'text-left text-sm font-medium',
+        'text-left text-sm font-normal',
         !isEditing && 'cursor-pointer',
         isActive
           ? 'bg-sidebar-item-active [--task-tag-ring-bg:hsl(var(--sidebar-item-active))] text-sidebar-item-active-foreground shadow-[inset_0_0_0_1px_var(--sidebar-item-active-border)]'

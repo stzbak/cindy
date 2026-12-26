@@ -285,7 +285,7 @@ export function SessionInfoMeta({
   return (
     <span
       className={cn(
-        'flex min-w-0 items-center gap-1 truncate text-right text-xs font-medium tabular-nums',
+        'flex min-w-0 items-center gap-1 truncate text-right text-xs font-normal tabular-nums',
         isActive ? 'text-sidebar-item-active-foreground' : 'text-sidebar-action-icon',
         className,
       )}

@@ -186,7 +186,7 @@ function ShowAllEntriesButton({ count, onClick }: { count: number; onClick: () =
     <button
       type="button"
       className={cn(
-        'flex h-6 w-full items-center justify-center rounded-full px-2 text-xs font-normal',
+        'flex h-7 w-full items-center rounded-lg pl-8 pr-2 text-13 font-normal',
         'text-[var(--cmd-palette-item-meta)] transition-colors hover:bg-sidebar-item-hover hover:text-foreground',
         'focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus-ring)]',
       )}
@@ -1415,11 +1415,6 @@ export function ProjectsSection({
             <div className="flex flex-col gap-1">
               {deviceSections.map((section, sectionIndex) => {
                 const key = deviceSectionKey(section.deviceId);
-                const prevSection = sectionIndex > 0 ? deviceSections[sectionIndex - 1] : undefined;
-                const prevExpandedWithContent =
-                  prevSection !== undefined &&
-                  prevSection.entries.length > 0 &&
-                  !collapsedDevices.has(deviceSectionKey(prevSection.deviceId));
                 const device = section.deviceId
                   ? remoteDeviceIndex?.get(section.deviceId)
                   : undefined;
@@ -1431,9 +1426,9 @@ export function ProjectsSection({
                 const sectionLamp = lampAgg(section.entries.flatMap(entrySessions));
                 const hasDeviceActions = Boolean(onCreateProject || section.deviceId);
                 const showDeviceTrailingStatus =
-                  !online || Boolean(sectionCollapsed && (sectionLamp.running || sectionLamp.dotTone));
+                  Boolean(section.deviceId || (sectionCollapsed && (sectionLamp.running || sectionLamp.dotTone)));
                 return (
-                  <div key={key} className={cn('flex flex-col', prevExpandedWithContent && 'mt-2')}>
+                  <div key={key} className={cn('flex flex-col', sectionIndex > 0 && 'mt-2 border-t border-sidebar-border pt-2')}>
                     <DeviceSectionHeader
                       deviceId={section.deviceId}
                       name={name}
@@ -1457,7 +1452,7 @@ export function ProjectsSection({
                             : t('ccAgent.sidebar.deviceGroup.collapse')
                         }
                         className={cn(
-                          'flex h-6 min-w-0 flex-1 items-center gap-1 rounded-full pl-3',
+                          'flex h-8 min-w-0 flex-1 items-center gap-1 rounded-lg pl-3',
                           mainSessionVariant === 'list' ? 'pr-2.5' : 'pr-2',
                           'text-[var(--text-primary)] transition-colors hover:text-[var(--sidebar-nav-text)]',
                         )}
@@ -1489,6 +1484,14 @@ export function ProjectsSection({
                               ],
                             )}
                           >
+                            {section.deviceId && online && (
+                              <span
+                                role="img"
+                                aria-label={t('settings.devices.status.online')}
+                                title={t('settings.devices.status.online')}
+                                className="mx-1 size-2 shrink-0 rounded-full bg-[var(--remote-status-ready)]"
+                              />
+                            )}
                             {!online && (
                               <span
                                 className={cn(

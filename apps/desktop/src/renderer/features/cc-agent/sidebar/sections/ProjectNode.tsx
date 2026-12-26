@@ -7,7 +7,6 @@ import {
   ChevronDown,
   ChevronRight,
   EllipsisVertical,
-  Folder,
   FolderOpen,
   GitBranch,
   Link2,
@@ -151,7 +150,7 @@ export const ProjectNode = memo(function ProjectNode({
     <div
       data-project-working-dir={project.projectKey}
       data-project-workingdir={project.projectKey}
-      className={cn('relative flex flex-col w-full select-none')}
+      className="relative flex w-full select-none flex-col pt-1"
     >
       <ProjectHeader
         project={project}
@@ -396,7 +395,6 @@ const ProjectHeader = memo(function ProjectHeader({
   onBrowseFiles,
   onArchiveAll,
 }: ProjectHeaderProps) {
-  const FolderIcon = isCollapsed ? Folder : FolderOpen;
   const { t } = useTranslation();
   const located = useProjectLocated(project.projectKey);
   const isRemote = project.scope === 'remote';
@@ -498,25 +496,15 @@ const ProjectHeader = memo(function ProjectHeader({
           setMenuPos({ x: e.clientX, y: e.clientY });
         }}
         className={cn(
-          'group flex h-8 w-full items-center gap-2.5 rounded-full pl-3',
+          'group flex h-8 w-full items-center gap-2.5 rounded-lg pl-3',
           sessionVariant === 'list' ? 'pr-2.5' : 'pr-2',
-          'text-sm font-semibold text-[var(--sidebar-nav-text)]',
+          'text-13 font-semibold text-[var(--text-secondary)]',
           isEditingName ? 'cursor-text' : 'cursor-pointer',
           'transition-colors',
           !isEditingName && 'hover:bg-sidebar-item-hover',
           located && 'bg-sidebar-item-hover',
         )}
       >
-        <span
-          className={cn(
-            'inline-flex shrink-0',
-            isCollapsed && lamp?.running
-              ? 'text-[var(--status-bar-accent)] session-status-breathing'
-              : 'text-[var(--sidebar-list-muted)]',
-          )}
-        >
-          <FolderIcon size={15} strokeWidth={1.8} aria-hidden="true" />
-        </span>
         <div className="flex min-w-0 flex-1 items-center gap-1.5">
           {isEditingName ? (
             <input
@@ -550,7 +538,9 @@ const ProjectHeader = memo(function ProjectHeader({
               )}
             />
           ) : (
-            <span className="min-w-0 max-w-full shrink truncate">{project.displayName}</span>
+            <span className="min-w-0 max-w-full shrink truncate" title={project.displayName} data-native-title="truncated-text">
+              {project.displayName}
+            </span>
           )}
           {!isEditingName && isDeviceLink && !hideRemoteMachineLabel ? (
             <RemoteProjectIcon
@@ -588,7 +578,10 @@ const ProjectHeader = memo(function ProjectHeader({
               size={13}
               strokeWidth={2}
               aria-hidden
-              className="shrink-0 text-[var(--cmd-palette-item-meta)] opacity-0 transition-opacity duration-[120ms] group-hover:opacity-100"
+              className={cn(
+                'shrink-0',
+                isCollapsed && lamp?.running && 'text-[var(--status-bar-accent)] session-status-breathing',
+              )}
             />
           )}
         </div>
