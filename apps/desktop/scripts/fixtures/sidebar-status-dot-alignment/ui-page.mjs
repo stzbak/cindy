@@ -45,9 +45,9 @@ export default {
   cases: {
     default: { about: 'Text mode: top nav, collapsed groups, project, automation group and task dots share one vertical column and swap on hover' },
     list: { about: 'List mode: collapsed groups, project, automation group and list task card dots share one vertical column' },
-    devices: { about: 'Device grouping (text mode): each device header leads with its hardware icon (Mac Studio / Mac mini / MacBook); remote task rows end with the same icon; collapsed device dots align with nested group/project/task dots and swap on hover' },
+    devices: { about: 'Device grouping (text mode): hardware icons, remote status next to signal, aligned trailing column and hover actions' },
     'remote-rows': { about: 'Flat list with the remote icon enabled: remote task rows end with their own device icon (Mac mini / MacBook) instead of a generic monitor; hovering the icon opens the same device card as the session title bar' },
-    'devices-list': { about: 'Device grouping (list mode): collapsed device dots align with list cards and folder rows' },
+    'devices-list': { about: 'Device grouping (list mode): remote signal and local status align with list cards and folder rows' },
   },
   async ready(page) {
     await page.locator('[data-sidebar-right-status="done"]').first().waitFor();
@@ -71,7 +71,11 @@ export default {
           seen.add(el);
           const row = el.closest('[role="button"], button, [data-session-id]') ?? el.parentElement;
           const isTopNav = !el.closest('[data-sidebar-right-status]') && !el.closest('[role="img"]');
+          const signal = el.closest('[data-sidebar-right-status]')?.nextElementSibling?.querySelector('svg');
+          const meter = signal?.getBoundingClientRect();
           results.push({
+            signalX: meter ? meter.left + meter.width / 2 : null,
+            bars: signal?.querySelectorAll('rect').length ?? 0,
             kind: isTopNav ? 'top-nav' : 'right-status',
             label: (row?.textContent ?? '').trim().slice(0, 32),
             centerX: Math.round((rect.left + rect.width / 2) * 10) / 10,
@@ -91,7 +95,15 @@ export default {
     const checked = (ui.case === 'list' || ui.case === 'devices-list')
       ? dots.filter((d) => d.kind === 'right-status')
       : dots;
-    const xs = checked.map((d) => d.centerX);
+    if (ui.case === 'devices' || ui.case === 'devices-list') {
+      const remote = checked.find((dot) => dot.label === 'Studio');
+      if (!remote || remote.bars !== 4 || remote.signalX == null ||
+          Math.abs(remote.signalX - remote.centerX - 24) > 1 ||
+          checked.some((dot) => dot !== remote && dot.signalX != null)) {
+        throw new Error('Expected only Studio to have a four-bar meter 24px to the right of its notification');
+      }
+    }
+    const xs = checked.map((dot) => dot.signalX ?? dot.centerX);
     const spread = Math.max(...xs) - Math.min(...xs);
     if (spread > 1) {
       throw new Error(`Status dots are misaligned (spread=${spread}px): ${JSON.stringify(checked)}`);

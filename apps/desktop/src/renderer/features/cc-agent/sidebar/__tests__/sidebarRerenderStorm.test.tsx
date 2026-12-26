@@ -254,8 +254,9 @@ describe('sidebar rerender storm regressions', () => {
     expect(stats.projectHeaders).not.toHaveBeenCalled();
     const changed = { ...local, userSendAt: '2026-09-01T00:00:00Z' };
     rerender(<>{tree(changed, true, false)}</>);
-    expect(container.querySelectorAll('.session-status-breathing')).toHaveLength(1);
+    expect(container.querySelectorAll('[data-sidebar-right-status="running"].lucide-activity')).toHaveLength(1);
     rerender(<>{tree(changed, false, true)}</>);
+    expect(container.querySelector('[data-sidebar-right-status="running"]')).toBeNull();
     expect(container.querySelector('.session-status-breathing')).toBeNull();
     expect(container.querySelectorAll('[data-sidebar-right-status="awaiting"]')).toHaveLength(1);
     expect(stats.projectHeaders.mock.calls).toEqual([[null], [null]]);

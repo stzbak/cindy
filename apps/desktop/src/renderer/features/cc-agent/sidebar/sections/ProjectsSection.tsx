@@ -115,7 +115,8 @@ import { useOptionalAuthDeviceId } from '@/contexts/AuthContext';
 import { usePendingProjectFocus } from '@/state/pendingProjectFocus';
 import { buildSessionSourceLabelMap } from '../../lib/sessionSourceLabel';
 import { aggregateSessionLamps, type SessionLampAggregate } from '../../lib/sessionLampAggregation';
-import { SidebarRightStatusIndicator } from '../SidebarRightStatusIndicator';
+import { SidebarDeviceButton, SidebarDeviceList } from '../SidebarDeviceStatus';
+import { SidebarGroupStatus, useGroupStatusLabel } from '../SidebarGroupStatus';
 import { useSessionAttentionKindsWithOrcaLeads } from '../../lib/orcaLeadWorkerAttention';
 import { useSessionAttentionUrgencySet } from '../../contexts/SessionAttentionUrgencyContext';
 import {
@@ -128,7 +129,6 @@ import type { DialogueDeviceTarget } from '../../lib/dialogueCreateTarget';
 import { MainListScopeHeader } from '../MainListScopeHeader';
 import type { SidebarPluginHarness } from '../SidebarFilterPopover';
 import { DeviceSectionHeader } from '../DeviceSectionHeader';
-import { LinkedDeviceIcon } from '@/features/remote-device/LinkedDeviceIcon';
 import { SectionCollapse } from '../SectionCollapse';
 import { SessionEntryList, SessionEntryRows } from '../SessionEntryList';
 import { TaskInbox, type TaskInboxProps } from '../TaskInbox';
@@ -1412,7 +1412,7 @@ export function ProjectsSection({
                 .map((entry) => renderNonProjectEntry(entry, DIALOGUE_GROUP_ALL_KEY))}
             </>
           ) : deviceGroupingActive ? (
-            <div className="flex flex-col gap-1">
+            <SidebarDeviceList active={hasRemoteDevices}>
               {deviceSections.map((section, sectionIndex) => {
                 const key = deviceSectionKey(section.deviceId);
                 const device = section.deviceId
@@ -1425,8 +1425,6 @@ export function ProjectsSection({
                 const sectionCollapsed = collapsedDevices.has(key);
                 const sectionLamp = lampAgg(section.entries.flatMap(entrySessions));
                 const hasDeviceActions = Boolean(onCreateProject || section.deviceId);
-                const showDeviceTrailingStatus =
-                  Boolean(section.deviceId || (sectionCollapsed && (sectionLamp.running || sectionLamp.dotTone)));
                 return (
                   <div key={key} className={cn('flex flex-col', sectionIndex > 0 && 'mt-2 border-t border-sidebar-border pt-2')}>
                     <DeviceSectionHeader
@@ -1442,78 +1440,16 @@ export function ProjectsSection({
                           : undefined
                       }
                     >
-                      <button
-                        type="button"
-                        onClick={() => toggleDeviceSection(key)}
-                        aria-expanded={!sectionCollapsed}
-                        aria-label={
-                          sectionCollapsed
-                            ? t('ccAgent.sidebar.deviceGroup.expand')
-                            : t('ccAgent.sidebar.deviceGroup.collapse')
-                        }
-                        className={cn(
-                          'flex h-8 min-w-0 flex-1 items-center gap-1 rounded-lg pl-3',
-                          mainSessionVariant === 'list' ? 'pr-2.5' : 'pr-2',
-                          'text-[var(--text-primary)] transition-colors hover:text-[var(--sidebar-nav-text)]',
-                        )}
-                      >
-                        <LinkedDeviceIcon
-                          deviceId={section.deviceId ?? 'self'}
-                          size={16}
-                          className={cn('mr-0.5', !online && 'opacity-50')}
-                        />
-                        <span className="min-w-0 truncate text-15 font-semibold">{name}</span>
-                        {sectionCollapsed ? (
-                          <ChevronRight
-                            size={11}
-                            strokeWidth={2}
-                            className="shrink-0 opacity-75"
-                            aria-hidden
-                          />
-                        ) : (
-                          <ChevronDown size={11} strokeWidth={2} className="shrink-0 opacity-75" aria-hidden />
-                        )}
-                        {showDeviceTrailingStatus && (
-                          <span
-                            className={cn(
-                              'ml-auto flex shrink-0 items-center gap-0.5',
-                              hasDeviceActions && [
-                                'transition-opacity duration-[var(--motion-fast)] motion-reduce:transition-none',
-                                'group-hover/device-header:w-0 group-hover/device-header:overflow-hidden group-hover/device-header:opacity-0',
-                                'group-has-[[data-device-header-action]:focus-visible]/device-header:w-0 group-has-[[data-device-header-action]:focus-visible]/device-header:overflow-hidden group-has-[[data-device-header-action]:focus-visible]/device-header:opacity-0',
-                              ],
-                            )}
-                          >
-                            {section.deviceId && online && (
-                              <span
-                                role="img"
-                                aria-label={t('settings.devices.status.online')}
-                                title={t('settings.devices.status.online')}
-                                className="mx-1 size-2 shrink-0 rounded-full bg-[var(--remote-status-ready)]"
-                              />
-                            )}
-                            {!online && (
-                              <span
-                                className={cn(
-                                  'shrink-0 text-11 font-medium text-[var(--cmd-palette-item-meta)]',
-                                  sectionCollapsed && (sectionLamp.running || sectionLamp.dotTone) && 'mr-1',
-                                )}
-                              >
-                                {t('ccAgent.sidebar.deviceGroup.offline')}
-                              </span>
-                            )}
-                            {sectionCollapsed && sectionLamp.running && (
-                              <SidebarRightStatusIndicator kind="running" isActive={false} />
-                            )}
-                            {sectionCollapsed && sectionLamp.dotTone && (
-                              <SidebarRightStatusIndicator
-                                kind={sectionLamp.dotTone}
-                                isActive={false}
-                              />
-                            )}
-                          </span>
-                        )}
-                      </button>
+                      <SidebarDeviceButton
+                        deviceId={section.deviceId}
+                        name={name}
+                        online={online}
+                        collapsed={sectionCollapsed}
+                        lamp={sectionLamp}
+                        hasActions={hasDeviceActions}
+                        sessionVariant={mainSessionVariant}
+                        onToggle={() => toggleDeviceSection(key)}
+                      />
                     </DeviceSectionHeader>
                     <SectionCollapse
                       collapsed={sectionCollapsed}
@@ -1613,7 +1549,7 @@ export function ProjectsSection({
                   </div>
                 );
               })}
-            </div>
+            </SidebarDeviceList>
           ) : (
             <div className="flex flex-col gap-1">
               {renderProjectImportRows(visibleProjectImports, false)}
@@ -1738,7 +1674,7 @@ export function SessionGroupNode({
   const restoreHeaderFocusOnClose = useRef(false);
   const Chevron = collapsed ? ChevronRight : ChevronDown;
   useExpandLocatedGroup(collapsed, sessions, onToggle);
-  const showRunning = collapsed && lamp?.running;
+  const statusLabel = useGroupStatusLabel(collapsed ? lamp : undefined);
   return (
     <div className="relative flex w-full select-none flex-col" data-no-drag>
       <div
@@ -1746,6 +1682,7 @@ export function SessionGroupNode({
         role="button"
         tabIndex={0}
         aria-expanded={!collapsed}
+        aria-description={statusLabel || undefined}
         onClick={onToggle}
         onContextMenu={
           headerMenu ? (event) => {
@@ -1772,14 +1709,7 @@ export function SessionGroupNode({
           'transition-colors hover:bg-sidebar-item-hover',
         )}
       >
-        <span
-          className={cn(
-            'inline-flex shrink-0',
-            showRunning
-              ? 'text-[var(--status-bar-accent)] session-status-breathing'
-              : 'text-[var(--sidebar-list-muted)]',
-          )}
-        >
+        <span className="inline-flex shrink-0 text-[var(--sidebar-list-muted)]">
           {groupIcon ?? <MessagesSquare size={15} strokeWidth={1.8} aria-hidden />}
         </span>
         <div className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -1796,7 +1726,7 @@ export function SessionGroupNode({
         {onCreateDialogue ? (
           <div className="group/slot relative ml-auto flex h-6 shrink-0 items-center justify-end">
             <div className="grid h-6 grid-cols-[max-content] items-center justify-items-end">
-              {collapsed && lamp?.dotTone ? (
+              {statusLabel && lamp ? (
                 <div
                   className={cn(
                     'col-start-1 row-start-1 flex items-center gap-1',
@@ -1805,7 +1735,7 @@ export function SessionGroupNode({
                     'group-focus-within/slot:w-0 group-focus-within/slot:overflow-hidden group-focus-within/slot:opacity-0',
                   )}
                 >
-                  <SidebarRightStatusIndicator kind={lamp.dotTone} isActive={false} />
+                  <SidebarGroupStatus lamp={lamp} />
                 </div>
               ) : null}
               <div
@@ -1840,10 +1770,9 @@ export function SessionGroupNode({
             </div>
           </div>
         ) : (
-          collapsed &&
-          lamp?.dotTone && (
+          statusLabel && lamp && (
             <div className="ml-auto flex h-6 shrink-0 items-center justify-end">
-              <SidebarRightStatusIndicator kind={lamp.dotTone} isActive={false} />
+              <SidebarGroupStatus lamp={lamp} />
             </div>
           )
         )}
