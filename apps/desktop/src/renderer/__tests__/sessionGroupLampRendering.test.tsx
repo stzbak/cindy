@@ -452,7 +452,8 @@ describe.each([false, true])('Dialogue groups with device grouping %s', (groupDe
     expectLamp(header, null);
     fireEvent.click(header);
     expect(header.getAttribute('aria-expanded')).toBe('false');
-    expect(header.querySelector('.session-status-breathing')).not.toBeNull();
+    expect(header.querySelector('.session-status-breathing')).toBeNull();
+    expect(header.querySelector('[data-sidebar-right-status="running"].lucide-activity')).not.toBeNull();
     fireEvent.click(header);
     expect(header.getAttribute('aria-expanded')).toBe('true');
     expectLamp(header, null);
@@ -472,7 +473,7 @@ function groupHeader(root: HTMLElement = document.body) {
 }
 function deviceHeader(name: string) { return screen.getByText(name).closest('button')!; }
 function expectLamp(header: Element, phase: typeof phases[number] | null) {
-  const runningIndicator = '[data-sidebar-right-status="running"], .session-status-breathing';
+  const runningIndicator = '[data-sidebar-right-status="running"].lucide-activity';
   expect(Boolean(header.querySelector(runningIndicator))).toBe(phase === 'running');
   for (const tone of ['awaiting', 'error', 'done']) {
     const expected = phase === 'needs-interaction' ? 'awaiting' : phase === 'completed' ? 'done' : phase;

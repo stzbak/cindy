@@ -357,7 +357,7 @@ describe('Offline device header names', () => {
     view.rerender(<ProjectsSection {...p} />);
     expect(screen.getByText('Saved computer')).toBeTruthy();
     expect(screen.queryByText('offline')).toBeNull();
-    expect(screen.getByText('ccAgent.sidebar.deviceGroup.offline')).toBeTruthy();
+    expect(screen.getByLabelText('ccAgent.sidebar.deviceGroup.offline').querySelector('.lucide-wifi-off')).toBeTruthy();
 
     act(() => remoteProjectsStore.renameDevice('offline', 'Renamed computer'));
     expect(screen.getByText('Renamed computer')).toBeTruthy();
@@ -365,7 +365,7 @@ describe('Offline device header names', () => {
 
     view.rerender(<ProjectsSection {...p} remoteDeviceIndex={onlineIndex} />);
     expect(screen.getByText('Current computer')).toBeTruthy();
-    expect(screen.queryByText('ccAgent.sidebar.deviceGroup.offline')).toBeNull();
+    expect(screen.queryByLabelText('ccAgent.sidebar.deviceGroup.offline')).toBeNull();
   });
 
   it('reads the name from a restored offline snapshot on first render', () => {

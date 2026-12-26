@@ -61,6 +61,7 @@ import { useRemoteDeviceControlState } from './useRemoteDeviceControlState';
 import { cn } from '@/lib/utils';
 import { toast } from '@/lib/toast';
 import { deviceDisplayName } from '@/lib/deviceName';
+import { SignalMeter } from './SignalMeter';
 import { deviceInstanceSuffixes, formatDeviceInstanceName, isDevelopmentDevice } from '@/features/device-link/deviceInstanceIdentity';
 import { DeviceInstanceLabel } from './DeviceInstanceLabel';
 import type { DeviceLinkSettings } from '@/hooks/useDeviceLinkSettings';
@@ -121,48 +122,6 @@ import { DeviceActionsMenu, DeviceMenuRow } from './DeviceActionsMenu';
 import type { SshDeviceHostView } from '../../../shared/sshAccess';
 
 const OFFLINE_INITIAL_LIMIT = 9;
-
-function SignalMeter({ rttMs, online }: { rttMs: number | null; online: boolean }) {
-  if (!online) return null;
-  const bars =
-    rttMs == null
-      ? 3
-      : rttMs <= 40
-        ? 4
-        : rttMs <= 180
-          ? 3
-          : rttMs <= 400
-            ? 2
-            : 1;
-  const activeColor =
-    bars >= 3
-      ? 'var(--remote-status-ready)'
-      : bars === 2
-        ? 'var(--warning-accent)'
-        : 'var(--error-fg)';
-  const geometry = [
-    { x: 0, y: 7, h: 4 },
-    { x: 3.8, y: 5, h: 6 },
-    { x: 7.6, y: 2.5, h: 8.5 },
-    { x: 11.4, y: 0, h: 11 },
-  ] as const;
-
-  return (
-    <svg width={14} height={11} viewBox="0 0 14 11" aria-hidden className="shrink-0">
-      {geometry.map((bar, index) => (
-        <rect
-          key={bar.x}
-          x={bar.x}
-          y={bar.y}
-          width={2.4}
-          height={bar.h}
-          rx={1}
-          fill={index < bars ? activeColor : 'var(--border-default)'}
-        />
-      ))}
-    </svg>
-  );
-}
 
 function AccessPill({
   label,
