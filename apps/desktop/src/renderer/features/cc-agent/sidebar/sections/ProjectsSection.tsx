@@ -1459,15 +1459,15 @@ export function ProjectsSection({
                         className={cn(
                           'flex h-6 min-w-0 flex-1 items-center gap-1 rounded-full pl-3',
                           mainSessionVariant === 'list' ? 'pr-2.5' : 'pr-2',
-                          'text-[var(--cmd-palette-item-meta)] transition-colors hover:text-[var(--sidebar-nav-text)]',
+                          'text-[var(--text-primary)] transition-colors hover:text-[var(--sidebar-nav-text)]',
                         )}
                       >
                         <LinkedDeviceIcon
                           deviceId={section.deviceId ?? 'self'}
-                          size={12}
+                          size={16}
                           className={cn('mr-0.5', !online && 'opacity-50')}
                         />
-                        <span className="min-w-0 truncate text-11 font-medium tracking-[0.01em]">{name}</span>
+                        <span className="min-w-0 truncate text-15 font-semibold">{name}</span>
                         {sectionCollapsed ? (
                           <ChevronRight
                             size={11}

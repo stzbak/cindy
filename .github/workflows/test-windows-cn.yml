@@ -1,0 +1,16 @@
+name: Windows CN sidebar test 0.1.206
+
+on:
+  push:
+    branches: [test/windows-cn-host-title-0.1.206]
+
+permissions:
+  contents: read
+
+jobs:
+  windows-cn:
+    uses: ./.github/workflows/personal-windows-build.yml
+    with:
+      version: '0.1.206'
+      build_number: 200034
+      release_tag: test-only-${{ github.sha }}
